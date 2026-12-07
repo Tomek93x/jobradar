@@ -15,6 +15,7 @@ from jobradar.embeddings.indexing import (
     embed_pending_cvs,
     embed_pending_offers,
     offer_embedding_text,
+    reset_embeddings,
 )
 from jobradar.models import CV, JobOffer
 from jobradar.queue import EMBED_CVS, EMBED_OFFERS, ArqJobQueue
@@ -232,10 +233,21 @@ async def test_arq_job_queue_swallows_redis_errors(caplog: pytest.LogCaptureFixt
 
 
 @pytest.mark.parametrize(
-    ("argv", "expected"), [(["embed"], "enqueue"), (["embed", "--sync"], "sync")]
+    ("argv", "expected"),
+    [
+        (["embed"], ["enqueue"]),
+        (["embed", "--sync"], ["sync"]),
+        (["embed", "--reset"], ["reset", "enqueue"]),
+        (["embed", "--reset", "--sync"], ["reset", "sync"]),
+    ],
 )
-def test_cli_embed_command(monkeypatch: pytest.MonkeyPatch, argv: list[str], expected: str) -> None:
+def test_cli_embed_command(
+    monkeypatch: pytest.MonkeyPatch, argv: list[str], expected: list[str]
+) -> None:
     called: list[str] = []
+
+    async def fake_reset() -> None:
+        called.append("reset")
 
     async def fake_sync() -> None:
         called.append("sync")
@@ -245,6 +257,29 @@ def test_cli_embed_command(monkeypatch: pytest.MonkeyPatch, argv: list[str], exp
 
     monkeypatch.setattr(cli, "_embed_sync", fake_sync)
     monkeypatch.setattr(cli, "_embed_enqueue", fake_enqueue)
+    monkeypatch.setattr(cli, "_reset_embeddings", fake_reset)
     cli.main(argv)
 
-    assert called == [expected]
+    assert called == expected
+
+
+# --- reset ---
+
+
+async def test_reset_embeddings_clears_all_vectors(db_session: AsyncSession) -> None:
+    company = await make_company(db_session)
+    offer = await make_offer(db_session, company, embedding=unit_vector(0))
+    await make_offer(db_session, company, title="no vector yet")
+    cv = await make_user_with_cv(db_session)
+    await embed_pending_cvs(db_session, FakeEmbeddingProvider())
+    await db_session.refresh(offer)
+    updated_at = offer.updated_at
+
+    offers, cvs = await reset_embeddings(db_session)
+
+    assert (offers, cvs) == (1, 1)
+    await db_session.refresh(offer)
+    await db_session.refresh(cv)
+    assert offer.embedding is None
+    assert cv.embedding is None
+    assert offer.updated_at == updated_at

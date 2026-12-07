@@ -118,3 +118,21 @@ async def embed_pending_cvs(
     return await _embed_pending(
         session, provider, CV, cv_embedding_text, ids=ids, batch_size=batch_size
     )
+
+
+async def reset_embeddings(session: AsyncSession) -> tuple[int, int]:
+    """Clear all offer and CV vectors (e.g. after switching provider or model).
+
+    Returns (offers, cvs) reset. updated_at is kept: the content itself did not change.
+    """
+    counts = []
+    for model in (JobOffer, CV):
+        result = await session.execute(
+            update(model)
+            .where(model.embedding.is_not(None))
+            .values(embedding=None, updated_at=model.updated_at)
+            .execution_options(synchronize_session=False)
+        )
+        counts.append(result.rowcount)  # type: ignore[attr-defined]
+    await session.commit()
+    return counts[0], counts[1]

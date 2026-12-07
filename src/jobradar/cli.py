@@ -10,7 +10,11 @@ from arq.connections import RedisSettings
 from jobradar.config import get_settings
 from jobradar.db.session import get_engine, get_sessionmaker
 from jobradar.embeddings import create_embedding_provider
-from jobradar.embeddings.indexing import embed_pending_cvs, embed_pending_offers
+from jobradar.embeddings.indexing import (
+    embed_pending_cvs,
+    embed_pending_offers,
+    reset_embeddings,
+)
 from jobradar.queue import EMBED_CVS, EMBED_OFFERS
 from jobradar.seed import load_seed_data, seed_database
 
@@ -22,6 +26,15 @@ async def _seed() -> None:
     finally:
         await get_engine().dispose()
     print(f"Seed finished: {stats}")
+
+
+async def _reset_embeddings() -> None:
+    try:
+        async with get_sessionmaker()() as session:
+            offers, cvs = await reset_embeddings(session)
+    finally:
+        await get_engine().dispose()
+    print(f"Cleared embeddings of {offers} offers and {cvs} CVs")
 
 
 async def _embed_sync() -> None:
@@ -56,6 +69,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Compute in this process instead of enqueueing jobs for the arq worker",
     )
+    embed.add_argument(
+        "--reset",
+        action="store_true",
+        help="Clear ALL stored vectors first (after changing provider or model)",
+    )
     return parser
 
 
@@ -64,6 +82,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     if args.command == "seed":
         asyncio.run(_seed())
     elif args.command == "embed":
+        if args.reset:
+            asyncio.run(_reset_embeddings())
         asyncio.run(_embed_sync() if args.sync else _embed_enqueue())
 
 

@@ -70,6 +70,9 @@ mypy src tests migrations
   - `gemini` to `gemini-embedding-001` przez REST API. Wymaga `JOBRADAR_GEMINI_API_KEY`
     w lokalnym pliku `.env` (nigdy w repo).
 - Wektory mają 1024 wymiary i są normalizowane (L2).
+- Po zmianie dostawcy albo modelu: `jobradar embed --reset` czyści wszystkie wektory i liczy je od nowa.
+- Test na żywo z prawdziwym Gemini (domyślnie pomijany):
+  `JOBRADAR_GEMINI_LIVE_TEST=1 pytest tests/test_gemini_live.py`.
 - Worker arq (`embed_offers`, `embed_cvs`) uzupełnia brakujące wektory partiami.
   Utworzenie oferty albo zmiana jej treści przez API automatycznie zleca jej przeliczenie.
 
