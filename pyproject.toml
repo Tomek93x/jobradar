@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "jobradar"
 version = "0.1.0"
-description = "Job offer scraping, CV matching with embeddings and LLM-generated cover letters."
+description = "Job offers matched to a CV with embeddings (pgvector) and assessed by an LLM."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -21,6 +21,8 @@ dependencies = [
     "httpx>=0.28",
     "jinja2>=3.1",
     "itsdangerous>=2.2",
+    "python-multipart>=0.0.18",
+    "pypdf>=5.1",
 ]
 
 [project.scripts]
