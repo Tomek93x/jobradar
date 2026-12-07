@@ -44,7 +44,7 @@ from jobradar.services.assessment import (
     release_reservation,
     reserve_quota,
 )
-from jobradar.services.guests import save_guest_cv
+from jobradar.services.guests import delete_guest, save_guest_cv
 from jobradar.web.templating import templates
 
 MATCH_LIST_SIZE = 20
@@ -80,8 +80,8 @@ def render(request: Request, name: str, user: User | None, **context: Any) -> HT
 
 
 @router.get("/", response_class=HTMLResponse, name="landing")
-async def landing(request: Request, user: OptionalUserDep) -> HTMLResponse:
-    return render(request, "landing.html", user)
+async def landing(request: Request, user: OptionalUserDep, deleted: bool = False) -> HTMLResponse:
+    return render(request, "landing.html", user, cv_deleted=deleted)
 
 
 @router.post("/demo/login", name="demo_login")
@@ -97,9 +97,29 @@ async def demo_login(request: Request, session: SessionDep) -> RedirectResponse:
 
 
 @router.post("/logout", name="logout")
-async def logout(request: Request) -> RedirectResponse:
+async def logout(request: Request, user: OptionalUserDep, session: SessionDep) -> RedirectResponse:
+    # A guest cannot log back in, so their data would only wait for the purge: delete it now.
+    deleted = user is not None and user.is_guest
+    if user is not None and user.is_guest:
+        await delete_guest(session, user)
     log_out(request)
-    return RedirectResponse(request.url_for("landing"), status.HTTP_303_SEE_OTHER)
+    url = request.url_for("landing")
+    return RedirectResponse(
+        f"{url}?deleted=true" if deleted else str(url), status.HTTP_303_SEE_OTHER
+    )
+
+
+@router.post("/app/cv/delete", name="delete_my_cv")
+async def delete_my_cv(
+    request: Request, user: OptionalUserDep, session: SessionDep
+) -> RedirectResponse:
+    """'Usuń moje CV teraz': delete the guest's CV, assessments and account immediately."""
+    current = page_user(user)
+    if not current.is_guest:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Only guest CVs can be deleted")
+    await delete_guest(session, current)
+    log_out(request)
+    return RedirectResponse(f"{request.url_for('landing')}?deleted=true", status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/app", name="dashboard", response_model=None)

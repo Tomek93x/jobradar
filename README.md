@@ -105,6 +105,11 @@ Tekst z PDF wyciąga `pypdf`. Limity: 2 MB, 10 stron, od 200 do 15 000 znaków.
   limitowane na IP (`JOBRADAR_GUEST_CV_DAILY_LIMIT_PER_IP`, domyślnie 5 na dobę), bo każde
   kosztuje embedding w Gemini. Zużycie limitu zostaje po usunięciu CV (`ON DELETE SET NULL`),
   więc usunięcie i ponowne wgranie nie odnawia limitu.
+- **RODO:** zadanie cykliczne arq `purge_guests` (co 15 min i przy starcie workera) usuwa gości
+  po 24 h razem z CV, dopasowaniami i ocenami. Usuwa też wiersze limitów z adresami IP starsze
+  niż okno 24 h, bo adres IP to dane osobowe. Przycisk „Usuń moje CV teraz” i wylogowanie gościa
+  usuwają dane od razu. Formularz i strona CV informują, że tekst trafia do Google Gemini,
+  a wysłanie wymaga zaznaczenia zgody.
 
 ## Autoryzacja
 - **Logowanie:** przycisk „Wypróbuj demo” loguje jednym kliknięciem na konto demo. Sesja jest

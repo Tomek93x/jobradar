@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
@@ -34,3 +35,17 @@ WORK_MODE_LABELS = {"remote": "zdalnie", "hybrid": "hybrydowo", "onsite": "stacj
 
 templates.env.globals["format_salary"] = format_salary
 templates.env.globals["work_mode_label"] = lambda mode: WORK_MODE_LABELS.get(str(mode), str(mode))
+
+
+def time_left(moment: datetime | None, now: datetime | None = None) -> str:
+    """Rough Polish duration until `moment`, e.g. "23 h 40 min" or "5 min"."""
+    if moment is None:
+        return ""
+    minutes = max(int(((moment - (now or datetime.now(UTC))).total_seconds() + 59) // 60), 0)
+    hours, minutes = divmod(minutes, 60)
+    if hours == 0:
+        return f"{minutes} min"
+    return f"{hours} h {minutes} min" if minutes else f"{hours} h"
+
+
+templates.env.globals["time_left"] = time_left

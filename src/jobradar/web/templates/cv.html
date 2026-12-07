@@ -11,9 +11,18 @@
   <div class="cv-content">{{ cv.content }}</div>
   {% if current_user.is_demo %}<p><small class="muted">Konto demo jest tylko do odczytu.</small></p>{% endif %}
 </details>
-<p class="cv-actions">
-  <a href="{{ url_for('new_cv') }}">{% if current_user.is_guest %}Wgraj inne CV{% else %}Sprawdź własne CV zamiast CV demo{% endif %}</a>
-</p>
+{% if current_user.is_guest %}
+  <aside class="guest-banner">
+    <p>To CV jest tymczasowe: usuniemy je razem z ocenami za {{ time_left(current_user.expires_at) }}.
+      Tekst trafia do Google Gemini. <a href="{{ url_for('new_cv') }}">Wgraj inne CV</a></p>
+    <form method="post" action="{{ url_for('delete_my_cv') }}" class="inline-form"
+          onsubmit="return confirm('Usunąć CV, dopasowania i oceny? Tej operacji nie można cofnąć.')">
+      <button type="submit" class="secondary outline btn-sm">Usuń moje CV teraz</button>
+    </form>
+  </aside>
+{% else %}
+  <p class="cv-actions"><a href="{{ url_for('new_cv') }}">Sprawdź własne CV zamiast CV demo</a></p>
+{% endif %}
 
 {% if matches is none %}
   <article hx-get="{{ url_for('cv_matches', cv_id=cv.id) }}" hx-trigger="every 3s"

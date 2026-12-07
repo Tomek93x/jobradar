@@ -6,6 +6,7 @@ from typing import Any, ClassVar
 
 from arq import Retry
 from arq.connections import RedisSettings
+from arq.cron import CronJob, cron
 from arq.worker import Function, func
 
 from jobradar.config import get_settings
@@ -15,6 +16,7 @@ from jobradar.embeddings.indexing import embed_pending_cvs, embed_pending_offers
 from jobradar.llm import create_match_scorer
 from jobradar.queue import ASSESS_MATCH, EMBED_CVS, EMBED_OFFERS
 from jobradar.services.assessment import assess_pair
+from jobradar.services.guests import purge_expired_guest_data
 
 logger = logging.getLogger(__name__)
 
@@ -75,11 +77,24 @@ async def assess_match(
         return match.llm_score if match is not None else None
 
 
+async def purge_guests(ctx: dict[str, Any]) -> int:
+    """GDPR: delete guest CVs past their 24 h lifetime and per-IP usage older than 24 h."""
+    async with ctx["sessionmaker"]() as session:
+        stats = await purge_expired_guest_data(session)
+    if stats.guests or stats.usage_rows:
+        logger.info("Purged %d expired guests, %d usage rows", stats.guests, stats.usage_rows)
+    return stats.guests
+
+
 class WorkerSettings:
     functions: ClassVar[list[Function]] = [
         func(embed_offers, name=EMBED_OFFERS),
         func(embed_cvs, name=EMBED_CVS),
         func(assess_match, name=ASSESS_MATCH, max_tries=1, timeout=120),
+    ]
+    # Every 15 minutes (and at startup): a guest CV lives at most 24 h + 15 min.
+    cron_jobs: ClassVar[list[CronJob]] = [
+        cron(purge_guests, minute=set(range(0, 60, 15)), run_at_startup=True, unique=True)
     ]
     on_startup = startup
     on_shutdown = shutdown

@@ -38,6 +38,11 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
 .privacy-notice { font-size: 0.9rem; padding: 1rem 1.25rem; margin-bottom: 1rem; border-radius: 0.5rem;
   background: var(--pico-card-sectioning-background-color); border-left: 4px solid var(--jr-accent); }
 .privacy-notice ul { margin-bottom: 0; }
+.guest-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 0.5rem 1rem; padding: 0.75rem 1rem; margin-bottom: 1rem; border-radius: 0.5rem;
+  background: #eef2ff; font-size: 0.9rem; }
+.guest-banner p { margin: 0; flex: 1 1 20rem; }
+.notice-ok { border-left: 4px solid var(--jr-good); }
 .privacy-notice p { margin-bottom: 0.5rem; }
 .steps article h3 { font-size: 1.1rem; }
 .step { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%;

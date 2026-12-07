@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block title %}JobRadar: dopasowanie ofert pracy do CV{% endblock %}
 {% block content %}
+{% if cv_deleted %}
+  <article class="notice-ok" role="status"><p>Twoje CV, dopasowania i oceny zostały usunięte.</p></article>
+{% endif %}
 <section class="hero">
   <p class="eyebrow">Projekt portfolio · FastAPI · pgvector · LLM</p>
   <h1>Znajdź oferty, które naprawdę pasują do Twojego CV</h1>
