@@ -17,7 +17,7 @@ Jinja2 + HTMX · pytest · ruff · mypy · Docker Compose · docelowo k3s + Helm
 
 ## Status
 - [x] Szkielet projektu, `GET /health`, Docker Compose (api + postgres + redis)
-- [ ] Modele bazy danych + migracje Alembic
+- [x] Modele bazy danych + migracje Alembic
 - [ ] API ofert (CRUD)
 - [ ] Seed ofert, embeddingi, wyszukiwanie wektorowe
 - [ ] Ocena dopasowania przez LLM
@@ -39,13 +39,29 @@ python -m venv .venv
 source .venv/Scripts/activate
 pip install -e ".[dev]"
 cp .env.example .env
-docker compose up -d postgres redis   # zależności w kontenerach
+docker compose up -d postgres redis   # Postgres na :5433, Redis na :6380
+alembic upgrade head
 uvicorn jobradar.main:app --reload
 ```
 
+Porty hosta to 5433 i 6380, żeby nie kolidować z innymi lokalnymi instancjami;
+można je zmienić zmiennymi `JOBRADAR_POSTGRES_HOST_PORT` i `JOBRADAR_REDIS_HOST_PORT`.
+
 ### Testy i jakość kodu
+Testy bazodanowe potrzebują Postgresa z Compose. Przy każdym uruchomieniu tworzą od zera bazę
+`jobradar_test` i migrują ją Alembikiem (inny adres: `JOBRADAR_TEST_DATABASE_URL`).
 ```bash
+docker compose up -d postgres
 pytest
 ruff check . && ruff format --check .
-mypy src tests
+mypy src tests migrations
 ```
+
+## Model danych
+| Tabela | Opis |
+|---|---|
+| `users` | użytkownicy (flaga `is_demo` dla konta demo) |
+| `cvs` | CV użytkownika: treść + embedding (`vector(1024)`) |
+| `companies` | firmy publikujące oferty |
+| `job_offers` | oferty: opis, tryb pracy, widełki, embedding z indeksem HNSW (cosine) |
+| `match_results` | wynik dopasowania CV ↔ oferta: podobieństwo wektorowe + ocena i uzasadnienie LLM |

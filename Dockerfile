@@ -10,6 +10,8 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 RUN pip install .
+COPY alembic.ini ./
+COPY migrations ./migrations
 
 RUN useradd --create-home appuser
 USER appuser

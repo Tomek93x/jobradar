@@ -1,0 +1,69 @@
+import enum
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from jobradar.db.base import Base, TimestampMixin
+from jobradar.models.vector import embedding_column_type
+
+if TYPE_CHECKING:
+    from jobradar.models.company import Company
+    from jobradar.models.match import MatchResult
+
+
+class WorkMode(enum.StrEnum):
+    ONSITE = "onsite"
+    HYBRID = "hybrid"
+    REMOTE = "remote"
+
+
+class JobOffer(TimestampMixin, Base):
+    __tablename__ = "job_offers"
+    __table_args__ = (
+        CheckConstraint(
+            "salary_min IS NULL OR salary_max IS NULL OR salary_min <= salary_max",
+            name="salary_range",
+        ),
+        # Approximate nearest-neighbour index for cosine similarity search.
+        Index(
+            "ix_job_offers_embedding_hnsw",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # RESTRICT: a company with offers cannot be deleted by accident.
+    company_id: Mapped[int] = mapped_column(
+        ForeignKey("companies.id", ondelete="RESTRICT"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text)
+    location: Mapped[str | None] = mapped_column(String(200))
+    # Stored as VARCHAR + CHECK (native_enum=False): adding a value needs no ALTER TYPE.
+    work_mode: Mapped[WorkMode] = mapped_column(
+        Enum(
+            WorkMode,
+            native_enum=False,
+            length=20,
+            values_callable=lambda e: [m.value for m in e],
+            validate_strings=True,
+            create_constraint=True,
+            name="work_mode",
+        )
+    )
+    seniority: Mapped[str | None] = mapped_column(String(50))
+    salary_min: Mapped[int | None] = mapped_column(Integer)
+    salary_max: Mapped[int | None] = mapped_column(Integer)
+    salary_currency: Mapped[str | None] = mapped_column(String(3))
+    source_url: Mapped[str | None] = mapped_column(String(1000), unique=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    embedding: Mapped[list[float] | None] = mapped_column(embedding_column_type(), nullable=True)
+
+    company: Mapped["Company"] = relationship(back_populates="offers")
+    matches: Mapped[list["MatchResult"]] = relationship(
+        back_populates="offer", cascade="all, delete-orphan", passive_deletes=True
+    )

@@ -28,7 +28,7 @@ JobRadar to projekt portfolio: aplikacja webowa dopasowująca oferty pracy do CV
 2. **Małe kroki.** Jedna zmiana = jedna spójna rzecz, łatwa do przejrzenia. Nie wyprzedzaj
    planu i nie dodawaj funkcji, o które nikt nie prosił.
 3. **Testy do każdej funkcji.** Każda nowa funkcja / endpoint / zadanie ma test w `tests/`.
-   Przed zakończeniem kroku: `pytest`, `ruff check .`, `ruff format --check .`, `mypy src tests`.
+   Przed zakończeniem kroku: `pytest`, `ruff check .`, `ruff format --check .`, `mypy src tests migrations`.
 4. **Commity i push.** Po każdym zakończonym kroku, gdy testy, ruff i mypy przechodzą, zrób commit
    w konwencji Conventional Commits (po angielsku), np. `type(scope): description`
    (feat, fix, refactor, test, docs, chore, build, ci), a potem `git push`.
@@ -42,14 +42,19 @@ JobRadar to projekt portfolio: aplikacja webowa dopasowująca oferty pracy do CV
 - Typowanie wszędzie; mypy w trybie strict.
 - I/O asynchroniczne (FastAPI, SQLAlchemy async, arq).
 - Konfiguracja wyłącznie przez zmienne środowiskowe (`jobradar.config.Settings`), bez sekretów w repo.
+- Zmiany schematu tylko przez migracje Alembic; test `test_migrations_match_models` pilnuje,
+  żeby modele i migracje były zgodne.
 - Ścieżki i komendy muszą działać w Git Bash na Windows oraz w kontenerach Linux.
 
 ## Przydatne komendy
 ```bash
 python -m venv .venv && source .venv/Scripts/activate   # Git Bash na Windows
 pip install -e ".[dev]"
-pytest
+docker compose up -d postgres redis                     # Postgres :5433, Redis :6380
+alembic upgrade head
+alembic revision --autogenerate -m "opis"              # nowa migracja (przejrzyj ją!)
+pytest                                                  # wymaga Postgresa z compose
 ruff check . && ruff format --check .
-mypy src tests
+mypy src tests migrations
 docker compose up --build
 ```
