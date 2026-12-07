@@ -14,7 +14,10 @@ from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from jobradar.api.matches import get_match_scorer
+from jobradar.config import Settings, get_settings
 from jobradar.db.session import get_session
+from jobradar.llm import FakeMatchScorer, MatchScorer
 from jobradar.main import create_app
 from jobradar.queue import JobQueue, get_job_queue
 
@@ -94,7 +97,23 @@ def job_queue() -> FakeJobQueue:
 
 
 @pytest.fixture
-async def client(db_session: AsyncSession, job_queue: FakeJobQueue) -> AsyncIterator[AsyncClient]:
+def match_scorer() -> FakeMatchScorer:
+    return FakeMatchScorer()
+
+
+@pytest.fixture
+def app_settings() -> Settings:
+    """Settings independent of the developer's local .env (which may enable real providers)."""
+    return Settings(_env_file=None, llm_daily_limit_per_user=10)
+
+
+@pytest.fixture
+async def client(
+    db_session: AsyncSession,
+    job_queue: FakeJobQueue,
+    match_scorer: MatchScorer,
+    app_settings: Settings,
+) -> AsyncIterator[AsyncClient]:
     # ASGITransport does not run the lifespan, so neither Redis nor the real engine is touched.
     app = create_app()
 
@@ -106,6 +125,8 @@ async def client(db_session: AsyncSession, job_queue: FakeJobQueue) -> AsyncIter
 
     app.dependency_overrides[get_session] = override_get_session
     app.dependency_overrides[get_job_queue] = override_get_job_queue
+    app.dependency_overrides[get_match_scorer] = lambda: match_scorer
+    app.dependency_overrides[get_settings] = lambda: app_settings
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
 

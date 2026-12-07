@@ -22,7 +22,7 @@ Jinja2 + HTMX · pytest · ruff · mypy · Docker Compose · docelowo k3s + Helm
 - [x] Seed ofert (`jobradar seed`)
 - [x] Embeddingi: dostawca Gemini lub offline `fake`, liczone w tle przez worker arq
 - [x] Wyszukiwanie wektorowe: `GET /cvs/{cv_id}/matches?limit=N` (top N ofert, cosine, HNSW)
-- [ ] Ocena dopasowania przez LLM
+- [x] Ocena dopasowania przez LLM: `POST /cvs/{cv_id}/matches/assessments` (Gemini Flash, cache, limit dzienny)
 - [ ] Frontend HTMX + konto demo
 - [ ] Wdrożenie: k3s + Helm na VPS
 
@@ -87,6 +87,22 @@ dwa zapytania SQL niezależnie od `limit`:
 Pilnuje tego test `test_matches_query_count_is_constant`.
 Jeśli wektor CV nie jest jeszcze policzony, endpoint zwraca `409` i zleca jego obliczenie.
 
+## Ocena dopasowania przez LLM
+`POST /cvs/{cv_id}/matches/assessments?limit=5` (maks. 10) bierze top N ofert z wyszukiwania
+wektorowego. Dla każdej LLM zwraca wynik 0–100, mocne strony, braki w CV i krótkie uzasadnienie.
+Oferty są zwracane od najwyższej oceny, a wyniki zapisują się w `match_results`.
+
+- **Dostawca:** `JOBRADAR_LLM_PROVIDER=gemini` używa `gemini-2.5-flash` z wymuszonym schematem JSON
+  i wyłączonym „thinking” (odpowiedź w około 1,5 s zamiast 8 s). Domyślny `fake` działa offline.
+- **Cache:** kluczem jest hash wersji promptu, modelu, tekstu CV i tekstu oferty. Powtórne
+  zapytanie nie wywołuje LLM. Zmiana CV, oferty, modelu albo promptu unieważnia tylko te pary,
+  których dotyczy.
+- **Limit:** `JOBRADAR_LLM_DAILY_LIMIT_PER_USER` (domyślnie 30) nowych wywołań LLM na
+  właściciela CV w oknie 24 h. Wyniki z cache są darmowe. Po przekroczeniu limitu endpoint
+  zwraca `429` i nie wykonuje żadnego wywołania. Wywołania, które się nie powiodły, nie są liczone.
+- **Błędy:** 429 i 5xx od dostawcy są ponawiane (do 3 prób). Częściowa awaria zwraca oferty
+  bez oceny, a całkowita kończy się kodem `503`.
+
 ## Model danych
 | Tabela | Opis |
 |---|---|
@@ -94,4 +110,5 @@ Jeśli wektor CV nie jest jeszcze policzony, endpoint zwraca `409` i zleca jego 
 | `cvs` | CV użytkownika: treść + embedding (`vector(1024)`) |
 | `companies` | firmy publikujące oferty |
 | `job_offers` | oferty: opis, tryb pracy, widełki, embedding z indeksem HNSW (cosine) |
-| `match_results` | wynik dopasowania CV ↔ oferta: podobieństwo wektorowe + ocena i uzasadnienie LLM |
+| `match_results` | wynik dopasowania CV ↔ oferta: podobieństwo wektorowe + ocena LLM (wynik, mocne strony, braki, uzasadnienie, model, klucz cache) |
+| `llm_usage` | każde wywołanie LLM: użytkownik, model, tokeny, czas (limit dzienny, koszty) |

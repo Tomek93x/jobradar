@@ -1,6 +1,17 @@
+from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, Float, ForeignKey, Integer, Text, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from jobradar.db.base import Base, TimestampMixin
@@ -26,8 +37,17 @@ class MatchResult(TimestampMixin, Base):
     )
     # Cosine similarity from pgvector (1 - cosine distance).
     similarity: Mapped[float] = mapped_column(Float)
+    # LLM assessment; all NULL until the pair has been scored.
     llm_score: Mapped[int | None] = mapped_column(Integer)
     llm_rationale: Mapped[str | None] = mapped_column(Text)
+    llm_strengths: Mapped[list[str] | None] = mapped_column(JSONB)
+    llm_gaps: Mapped[list[str] | None] = mapped_column(JSONB)
+    # Model version that actually answered (aliases can be served by a newer model).
+    llm_model: Mapped[str | None] = mapped_column(String(100))
+    # Cache key: hash of prompt version, configured model, CV text and offer text.
+    # A change to any of them invalidates the stored assessment.
+    llm_input_hash: Mapped[str | None] = mapped_column(String(64))
+    scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     cv: Mapped["CV"] = relationship(back_populates="matches")
     offer: Mapped["JobOffer"] = relationship(back_populates="matches")

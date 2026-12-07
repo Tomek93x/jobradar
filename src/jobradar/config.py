@@ -24,6 +24,15 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     gemini_embedding_model: str = "gemini-embedding-001"
 
+    # LLM assessment of matches: "fake" (offline) or "gemini".
+    llm_provider: Literal["fake", "gemini"] = "fake"
+    gemini_llm_model: str = "gemini-2.5-flash"
+    # 0 disables "thinking" (much faster); empty/None leaves the model default.
+    gemini_llm_thinking_budget: int | None = 0
+    # LLM calls one user may trigger per rolling 24 hours (cached results are free).
+    llm_daily_limit_per_user: int = 30
+    llm_max_concurrency: int = 4
+
 
 @lru_cache
 def get_settings() -> Settings:
