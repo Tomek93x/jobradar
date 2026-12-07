@@ -1,0 +1,8 @@
+{
+  "email": "demo@jobradar.example",
+  "full_name": "Anna Demo",
+  "cv": {
+    "title": "Python Backend Developer – CV",
+    "content": "Anna Demo – Python Backend Developer\n\nPodsumowanie\nBackend developer z 4-letnim doświadczeniem w budowie API w Pythonie. Specjalizuję się w FastAPI, PostgreSQL i architekturze opartej o zadania w tle. Interesuję się wyszukiwaniem semantycznym i integracją modeli językowych z aplikacjami webowymi.\n\nDoświadczenie\n2023–obecnie: Python Developer, firma z branży e-commerce. Projektowanie asynchronicznych API w FastAPI i SQLAlchemy 2.0, migracje Alembic, kolejki zadań w Redis (arq), wdrożenia w Kubernetes z Helmem. Wprowadziłam wyszukiwanie produktów oparte o embeddingi i pgvector.\n2021–2023: Junior Python Developer, software house. Aplikacje w Django i Django REST Framework, testy w pytest, CI w GitHub Actions, konteneryzacja w Dockerze.\n\nUmiejętności\nPython, FastAPI, Django, SQLAlchemy, PostgreSQL, pgvector, Redis, Docker, Kubernetes, pytest, mypy, ruff, Git, REST API, podstawy pandas, integracja z API modeli językowych.\n\nJęzyki\nPolski (ojczysty), angielski (C1).\n\nPreferencje\nPraca zdalna lub hybrydowa, rola backendowa (mid/senior), chętnie projekty z elementami AI."
+  }
+}

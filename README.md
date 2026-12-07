@@ -29,6 +29,7 @@ Jinja2 + HTMX · pytest · ruff · mypy · Docker Compose · docelowo k3s + Helm
 ### Przez Docker Compose
 ```bash
 docker compose up --build
+docker compose exec api jobradar seed   # dane demo (idempotentnie)
 curl http://localhost:8000/health   # {"status":"ok"}
 ```
 Dokumentacja API: http://localhost:8000/docs
@@ -41,6 +42,7 @@ pip install -e ".[dev]"
 cp .env.example .env
 docker compose up -d postgres redis   # Postgres na :5433, Redis na :6380
 alembic upgrade head
+jobradar seed                         # 8 firm, 50 ofert, użytkownik demo z CV
 uvicorn jobradar.main:app --reload
 ```
 
