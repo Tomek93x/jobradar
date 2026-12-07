@@ -1,18 +1,26 @@
+import logging
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from arq import create_pool
 from arq.connections import RedisSettings
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
 
 from jobradar import __version__
 from jobradar.api.health import router as health_router
 from jobradar.api.matches import router as matches_router
 from jobradar.api.offers import router as offers_router
-from jobradar.config import get_settings
+from jobradar.config import Settings, get_settings
 from jobradar.db.session import get_engine
 from jobradar.llm import create_match_scorer
 from jobradar.queue import ArqJobQueue
+from jobradar.web.routes import router as web_router
+from jobradar.web.templating import STATIC_DIR
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -29,9 +37,30 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await get_engine().dispose()
 
 
-def create_app() -> FastAPI:
-    settings = get_settings()
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
     app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan)
+
+    if settings.session_secret is None:
+        logger.warning(
+            "JOBRADAR_SESSION_SECRET not set: using a random key, sessions reset on restart"
+        )
+    session_secret = (
+        settings.session_secret.get_secret_value()
+        if settings.session_secret
+        else secrets.token_urlsafe(32)
+    )
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=session_secret,
+        session_cookie="jobradar_session",
+        max_age=7 * 24 * 3600,
+        same_site="lax",  # cookie not sent on cross-site POSTs: basic CSRF protection
+        https_only=settings.session_https_only,
+    )
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    app.include_router(web_router)
     app.include_router(health_router)
     app.include_router(offers_router)
     app.include_router(matches_router)

@@ -31,7 +31,22 @@ class Settings(BaseSettings):
     gemini_llm_thinking_budget: int | None = 0
     # LLM calls one user may trigger per rolling 24 hours (cached results are free).
     llm_daily_limit_per_user: int = 30
+    # Demo accounts are shared, so their LLM quota is counted per client IP instead.
+    llm_daily_limit_per_ip: int = 20
     llm_max_concurrency: int = 4
+
+    # Signs the session cookie. If unset, a random key is generated at startup
+    # (sessions then do not survive a restart). Set it in production.
+    session_secret: SecretStr | None = None
+    # Send the session cookie only over HTTPS (enable behind TLS in production).
+    session_https_only: bool = False
+    # Bearer token for write endpoints (offers CRUD). Unset = writes disabled.
+    admin_api_token: SecretStr | None = None
+
+    # Cosine similarity mapped to a 0-100 "match" scale shown in the UI. Calibrated for
+    # gemini-embedding-001, where unrelated job texts score ~0.70 and near-duplicates ~0.90.
+    similarity_scale_low: float = 0.70
+    similarity_scale_high: float = 0.90
 
 
 @lru_cache

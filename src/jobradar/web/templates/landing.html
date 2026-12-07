@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}JobRadar: dopasowanie ofert pracy do CV{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">Projekt portfolio · FastAPI · pgvector · LLM</p>
+  <h1>Znajdź oferty, które naprawdę pasują do Twojego CV</h1>
+  <p class="lead">JobRadar porównuje CV z ofertami pracy semantycznie, a nie po słowach kluczowych,
+    a potem model językowy ocenia najlepsze dopasowania i wskazuje mocne strony oraz braki.</p>
+
+  {% if current_user %}
+    <a role="button" href="{{ url_for('dashboard') }}">Przejdź do dopasowań</a>
+  {% else %}
+    <form method="post" action="{{ url_for('demo_login') }}" class="inline-form">
+      <button type="submit" class="cta">Wypróbuj demo</button>
+    </form>
+    <p><small>Jedno kliknięcie, bez rejestracji i haseł. Zalogujesz się jako użytkowniczka demo
+      z przykładowym CV backend developerki.</small></p>
+  {% endif %}
+</section>
+
+<section class="grid steps">
+  <article>
+    <h3><span class="step">1</span> Embeddingi</h3>
+    <p>CV i każda z ofert są zamieniane na wektory (Gemini, 1024 wymiary) i zapisywane w PostgreSQL
+      z rozszerzeniem pgvector.</p>
+  </article>
+  <article>
+    <h3><span class="step">2</span> Wyszukiwanie</h3>
+    <p>Indeks HNSW zwraca oferty najbliższe CV według podobieństwa cosinusowego, także między
+      językami: polskie CV znajdzie angielskie oferty.</p>
+  </article>
+  <article>
+    <h3><span class="step">3</span> Ocena AI</h3>
+    <p>Na żądanie LLM ocenia dopasowanie w skali 0–100 i wypisuje mocne strony i braki. Ocena
+      liczy się w tle, a wyniki trafiają do cache.</p>
+  </article>
+</section>
+
+<section>
+  <h2>Pod maską</h2>
+  <ul class="tags">
+    {% for tech in ["FastAPI (async)", "SQLAlchemy 2.0", "Alembic", "PostgreSQL + pgvector",
+                    "Redis + arq", "Gemini API", "HTMX + Jinja", "pytest · mypy · ruff",
+                    "Docker Compose", "k3s + Helm"] %}
+      <li>{{ tech }}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

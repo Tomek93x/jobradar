@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="JobRadar: dopasowanie ofert pracy do CV przez embeddingi i ocenę AI.">
+  <title>{% block title %}JobRadar{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='vendor/pico.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}?v={{ app_version }}">
+  <script src="{{ url_for('static', path='vendor/htmx.min.js') }}" defer></script>
+</head>
+<body>
+  <header class="container">
+    <nav>
+      <ul>
+        <li><a href="{{ url_for('landing') }}" class="brand" aria-label="JobRadar, strona główna">
+          <span class="brand-mark" aria-hidden="true">◎</span> JobRadar</a></li>
+      </ul>
+      <ul>
+        {% if current_user %}
+          <li class="hide-sm"><small>{{ current_user.full_name }}{% if current_user.is_demo %} · demo{% endif %}</small></li>
+          <li><a href="{{ url_for('dashboard') }}">Moje dopasowania</a></li>
+          <li>
+            <form method="post" action="{{ url_for('logout') }}" class="inline-form">
+              <button type="submit" class="secondary outline btn-sm">Wyloguj</button>
+            </form>
+          </li>
+        {% else %}
+          <li><a href="{{ github_url }}" target="_blank" rel="noopener">GitHub</a></li>
+        {% endif %}
+      </ul>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="container">
+    <small>JobRadar {{ app_version }} · projekt portfolio · dane ofert i firm są fikcyjne ·
+      <a href="{{ github_url }}" target="_blank" rel="noopener">kod źródłowy</a></small>
+  </footer>
+</body>
+</html>

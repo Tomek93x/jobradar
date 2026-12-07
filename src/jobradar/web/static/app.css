@@ -1,0 +1,93 @@
+/* JobRadar: small layer on top of Pico CSS. Mobile first. */
+:root {
+  --jr-accent: #4f46e5;
+  --jr-good: #16a34a;
+  --jr-ok: #65a30d;
+  --jr-mid: #d97706;
+  --jr-low: #9ca3af;
+  --pico-primary: var(--jr-accent);
+  --pico-primary-background: var(--jr-accent);
+  --pico-primary-border: var(--jr-accent);
+  --pico-primary-hover: #4338ca;
+  --pico-primary-hover-background: #4338ca;
+  --pico-primary-hover-border: #4338ca;
+  --pico-primary-focus: rgba(79, 70, 229, 0.25);
+}
+
+body > header nav { padding-block: 0.25rem; }
+.brand { font-weight: 700; font-size: 1.15rem; text-decoration: none; }
+.brand-mark { color: var(--jr-accent); }
+.inline-form { margin: 0; display: inline; }
+.inline-form button { margin: 0; }
+.btn-sm { padding: 0.35rem 0.75rem; font-size: 0.875rem; }
+footer { color: var(--pico-muted-color); padding-block: 2rem; }
+
+/* Landing */
+.hero { padding-block: 2rem 1rem; max-width: 46rem; }
+.hero h1 { font-size: clamp(1.75rem, 5vw, 2.75rem); line-height: 1.15; margin-bottom: 1rem; }
+.hero .lead { font-size: 1.15rem; color: var(--pico-muted-color); }
+.eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem;
+  color: var(--jr-accent); font-weight: 600; margin-bottom: 0.5rem; }
+.cta { font-size: 1.1rem; padding: 0.8rem 1.6rem; }
+.steps article h3 { font-size: 1.1rem; }
+.step { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%;
+  background: var(--jr-accent); color: #fff; font-size: 0.95rem; margin-right: 0.35rem; }
+.tags { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; }
+.tags li { list-style: none; margin: 0; padding: 0.3rem 0.75rem; border-radius: 999px;
+  background: var(--pico-card-sectioning-background-color); font-size: 0.875rem; }
+
+/* Dashboard */
+.page-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 0.5rem 1rem; margin-bottom: 1rem; }
+.page-head h1 { margin: 0; font-size: clamp(1.4rem, 4vw, 2rem); }
+.cv-card summary { font-weight: 600; }
+.cv-content { white-space: pre-line; font-size: 0.95rem; }
+.offer-list { display: grid; gap: 0.75rem; padding: 0; }
+.offer-list > li { list-style: none; margin: 0; }
+.offer-card { margin: 0; padding: 1rem; display: grid; grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem; align-items: center; }
+.offer-card h3 { font-size: 1.05rem; margin: 0; }
+.offer-card h3 a { text-decoration: none; }
+.offer-card h3 a::after { content: ""; position: absolute; inset: 0; } /* whole card clickable */
+.offer-card { position: relative; }
+.offer-card:hover { box-shadow: 0 0 0 2px var(--jr-accent); }
+.meta { color: var(--pico-muted-color); font-size: 0.9rem; margin: 0; }
+.meta span + span::before { content: " · "; }
+
+/* Match score */
+.score { text-align: center; min-width: 4.5rem; }
+.score-value { font-size: 1.5rem; font-weight: 700; line-height: 1; }
+.score-label { font-size: 0.75rem; color: var(--pico-muted-color); display: block; }
+.score-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px;
+  background: var(--pico-muted-border-color); overflow: hidden; }
+.score-bar > span { display: block; height: 100%; border-radius: 3px; }
+.level-high { color: var(--jr-good); } .bg-high { background: var(--jr-good); }
+.level-good { color: var(--jr-ok); } .bg-good { background: var(--jr-ok); }
+.level-mid { color: var(--jr-mid); } .bg-mid { background: var(--jr-mid); }
+.level-low { color: var(--jr-low); } .bg-low { background: var(--jr-low); }
+.ai-badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.45rem;
+  border-radius: 999px; background: #eef2ff; color: var(--jr-accent); }
+
+/* Offer details */
+.offer-facts { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; margin-bottom: 1rem; }
+.offer-facts li { list-style: none; margin: 0; padding: 0.25rem 0.7rem; border-radius: 0.5rem;
+  background: var(--pico-card-sectioning-background-color); font-size: 0.9rem; }
+.offer-description { white-space: pre-line; }
+.back-link { display: inline-block; margin-bottom: 1rem; }
+
+/* AI assessment */
+.assessment-score { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.assessment-score .score-value { font-size: 2.5rem; }
+.points { padding-left: 1.2rem; }
+.points li { margin-bottom: 0.35rem; }
+.points.strengths li::marker { content: "✓  "; color: var(--jr-good); }
+.points.gaps li::marker { content: "✗  "; color: var(--jr-mid); }
+.pending { display: flex; align-items: center; gap: 0.75rem; }
+.muted { color: var(--pico-muted-color); }
+
+@media (max-width: 576px) {
+  .hide-sm { display: none; }
+  .offer-card { padding: 0.85rem; }
+  .assessment-score .score-value { font-size: 2rem; }
+  body > header nav ul:last-child li { padding-inline: 0.35rem; }
+}
