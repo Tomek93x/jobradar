@@ -1,10 +1,13 @@
 from typing import Any
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jobradar.models import Company
-from tests.factories import make_company
+from jobradar.models import Company, JobOffer
+from jobradar.queue import EMBED_OFFERS
+from tests.conftest import FakeJobQueue
+from tests.factories import make_company, unit_vector
 
 
 def offer_payload(company: Company, **overrides: Any) -> dict[str, Any]:
@@ -232,3 +235,59 @@ async def test_delete_offer(client: AsyncClient, db_session: AsyncSession) -> No
 async def test_delete_missing_offer_returns_404(client: AsyncClient) -> None:
     response = await client.delete("/offers/999999")
     assert response.status_code == 404
+
+
+# --- background embedding jobs ---
+
+
+async def test_create_offer_enqueues_embedding_job(
+    client: AsyncClient, db_session: AsyncSession, job_queue: FakeJobQueue
+) -> None:
+    created = await create(client, await make_company(db_session))
+    assert job_queue.jobs == [(EMBED_OFFERS, ([created["id"]],))]
+
+
+async def test_patch_text_field_resets_embedding_and_enqueues(
+    client: AsyncClient, db_session: AsyncSession, job_queue: FakeJobQueue
+) -> None:
+    created = await create(client, await make_company(db_session))
+    offer = await db_session.get(JobOffer, created["id"])
+    assert offer is not None
+    offer.embedding = unit_vector(0)
+    await db_session.flush()
+    job_queue.jobs.clear()
+
+    response = await client.patch(f"/offers/{created['id']}", json={"description": "New scope"})
+
+    assert response.status_code == 200
+    await db_session.refresh(offer)
+    assert offer.embedding is None
+    assert job_queue.jobs == [(EMBED_OFFERS, ([created["id"]],))]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"salary_max": 29000},
+        {"title": "Senior Python Developer"},  # same value as stored: nothing changes
+    ],
+)
+async def test_patch_without_text_change_keeps_embedding(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    job_queue: FakeJobQueue,
+    changes: dict[str, Any],
+) -> None:
+    created = await create(client, await make_company(db_session))
+    offer = await db_session.get(JobOffer, created["id"])
+    assert offer is not None
+    offer.embedding = unit_vector(0)
+    await db_session.flush()
+    job_queue.jobs.clear()
+
+    response = await client.patch(f"/offers/{created['id']}", json=changes)
+
+    assert response.status_code == 200
+    await db_session.refresh(offer)
+    assert offer.embedding is not None
+    assert job_queue.jobs == []

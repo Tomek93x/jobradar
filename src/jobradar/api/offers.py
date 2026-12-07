@@ -4,7 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jobradar.db.session import get_session
+from jobradar.embeddings.indexing import OFFER_TEXT_FIELDS
 from jobradar.models import JobOffer, WorkMode
+from jobradar.queue import EMBED_OFFERS, JobQueue, get_job_queue
 from jobradar.repositories import offers as repo
 from jobradar.schemas.offer import (
     OfferCreate,
@@ -17,6 +19,7 @@ from jobradar.schemas.offer import (
 router = APIRouter(prefix="/offers", tags=["offers"])
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
+QueueDep = Annotated[JobQueue, Depends(get_job_queue)]
 
 
 async def _get_or_404(session: AsyncSession, offer_id: int) -> JobOffer:
@@ -59,7 +62,7 @@ async def get_offer(offer_id: int, session: SessionDep) -> JobOffer:
 
 
 @router.post("", response_model=OfferRead, status_code=status.HTTP_201_CREATED)
-async def create_offer(payload: OfferCreate, session: SessionDep) -> JobOffer:
+async def create_offer(payload: OfferCreate, session: SessionDep, queue: QueueDep) -> JobOffer:
     if not await repo.company_exists(session, payload.company_id):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -68,11 +71,15 @@ async def create_offer(payload: OfferCreate, session: SessionDep) -> JobOffer:
     data = payload.model_dump(mode="json")
     data["published_at"] = payload.published_at  # keep datetime, not its JSON string
     await _ensure_source_url_free(session, data["source_url"])
-    return await repo.create_offer(session, data)
+    offer = await repo.create_offer(session, data)
+    await queue.enqueue(EMBED_OFFERS, [offer.id])
+    return offer
 
 
 @router.patch("/{offer_id}", response_model=OfferRead)
-async def update_offer(offer_id: int, payload: OfferUpdate, session: SessionDep) -> JobOffer:
+async def update_offer(
+    offer_id: int, payload: OfferUpdate, session: SessionDep, queue: QueueDep
+) -> JobOffer:
     offer = await _get_or_404(session, offer_id)
     changes = payload.model_dump(mode="json", exclude_unset=True)
     if "published_at" in changes:
@@ -87,7 +94,16 @@ async def update_offer(offer_id: int, payload: OfferUpdate, session: SessionDep)
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
 
     await _ensure_source_url_free(session, changes.get("source_url"), exclude_offer_id=offer.id)
-    return await repo.update_offer(session, offer, changes)
+    text_changed = any(
+        field in OFFER_TEXT_FIELDS and getattr(offer, field) != value
+        for field, value in changes.items()
+    )
+    if text_changed:
+        changes["embedding"] = None  # stale; recomputed by the background job
+    updated = await repo.update_offer(session, offer, changes)
+    if text_changed:
+        await queue.enqueue(EMBED_OFFERS, [updated.id])
+    return updated
 
 
 @router.delete("/{offer_id}", status_code=status.HTTP_204_NO_CONTENT)

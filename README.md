@@ -19,7 +19,9 @@ Jinja2 + HTMX · pytest · ruff · mypy · Docker Compose · docelowo k3s + Helm
 - [x] Szkielet projektu, `GET /health`, Docker Compose (api + postgres + redis)
 - [x] Modele bazy danych + migracje Alembic
 - [x] API ofert (CRUD): `GET/POST /offers`, `GET/PATCH/DELETE /offers/{id}`
-- [ ] Seed ofert, embeddingi, wyszukiwanie wektorowe
+- [x] Seed ofert (`jobradar seed`)
+- [x] Embeddingi: dostawca Gemini lub offline `fake`, liczone w tle przez worker arq
+- [ ] Wyszukiwanie wektorowe: dopasowanie ofert do CV
 - [ ] Ocena dopasowania przez LLM
 - [ ] Frontend HTMX + konto demo
 - [ ] Wdrożenie: k3s + Helm na VPS
@@ -30,6 +32,7 @@ Jinja2 + HTMX · pytest · ruff · mypy · Docker Compose · docelowo k3s + Helm
 ```bash
 docker compose up --build
 docker compose exec api jobradar seed   # dane demo (idempotentnie)
+docker compose exec api jobradar embed  # zleca workerowi policzenie brakujących embeddingów
 curl http://localhost:8000/health   # {"status":"ok"}
 ```
 Dokumentacja API: http://localhost:8000/docs
@@ -43,6 +46,7 @@ cp .env.example .env
 docker compose up -d postgres redis   # Postgres na :5433, Redis na :6380
 alembic upgrade head
 jobradar seed                         # 8 firm, 50 ofert, użytkownik demo z CV
+jobradar embed --sync                 # embeddingi bez workera (albo: arq jobradar.worker.WorkerSettings)
 uvicorn jobradar.main:app --reload
 ```
 
@@ -58,6 +62,16 @@ pytest
 ruff check . && ruff format --check .
 mypy src tests migrations
 ```
+
+## Embeddingi
+- Dostawca wybierany zmienną `JOBRADAR_EMBEDDING_PROVIDER`:
+  - `fake` (domyślny) to deterministyczne wektory liczone lokalnie (hashing trick). Nie potrzebuje
+    klucza, więc demo i testy działają offline.
+  - `gemini` to `gemini-embedding-001` przez REST API. Wymaga `JOBRADAR_GEMINI_API_KEY`
+    w lokalnym pliku `.env` (nigdy w repo).
+- Wektory mają 1024 wymiary i są normalizowane (L2).
+- Worker arq (`embed_offers`, `embed_cvs`) uzupełnia brakujące wektory partiami.
+  Utworzenie oferty albo zmiana jej treści przez API automatycznie zleca jej przeliczenie.
 
 ## Model danych
 | Tabela | Opis |

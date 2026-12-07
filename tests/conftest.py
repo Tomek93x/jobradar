@@ -1,7 +1,9 @@
 import asyncio
 import os
 from collections.abc import AsyncIterator, Iterator
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
@@ -14,6 +16,7 @@ from sqlalchemy.pool import NullPool
 
 from jobradar.db.session import get_session
 from jobradar.main import create_app
+from jobradar.queue import JobQueue, get_job_queue
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -75,13 +78,33 @@ async def db_session(migrated_database: str) -> AsyncIterator[AsyncSession]:
     await engine.dispose()
 
 
+@dataclass
+class FakeJobQueue:
+    """Records enqueued jobs instead of sending them to Redis."""
+
+    jobs: list[tuple[str, tuple[Any, ...]]] = field(default_factory=list)
+
+    async def enqueue(self, function: str, *args: Any) -> None:
+        self.jobs.append((function, args))
+
+
 @pytest.fixture
-async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
+def job_queue() -> FakeJobQueue:
+    return FakeJobQueue()
+
+
+@pytest.fixture
+async def client(db_session: AsyncSession, job_queue: FakeJobQueue) -> AsyncIterator[AsyncClient]:
+    # ASGITransport does not run the lifespan, so neither Redis nor the real engine is touched.
     app = create_app()
 
     async def override_get_session() -> AsyncIterator[AsyncSession]:
         yield db_session
 
+    def override_get_job_queue() -> JobQueue:
+        return job_queue
+
     app.dependency_overrides[get_session] = override_get_session
+    app.dependency_overrides[get_job_queue] = override_get_job_queue
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac

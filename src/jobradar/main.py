@@ -1,14 +1,32 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from arq import create_pool
+from arq.connections import RedisSettings
 from fastapi import FastAPI
 
 from jobradar import __version__
 from jobradar.api.health import router as health_router
 from jobradar.api.offers import router as offers_router
 from jobradar.config import get_settings
+from jobradar.db.session import get_engine
+from jobradar.queue import ArqJobQueue
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    redis = await create_pool(RedisSettings.from_dsn(get_settings().redis_url))
+    app.state.job_queue = ArqJobQueue(redis)
+    try:
+        yield
+    finally:
+        await redis.aclose()
+        await get_engine().dispose()
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title=settings.app_name, version=__version__)
+    app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(offers_router)
     return app
