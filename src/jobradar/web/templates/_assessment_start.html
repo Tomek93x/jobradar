@@ -1,0 +1,10 @@
+{# Start button: expects cv_id, offer_id and optionally quota. #}
+<p>Model językowy oceni, jak bardzo Twoje CV pasuje do tej oferty: wynik 0–100, mocne strony
+  i braki. Ocena zajmuje zwykle kilka sekund.</p>
+<button hx-post="{{ url_for('start_assessment', cv_id=cv_id, offer_id=offer_id) }}"
+        hx-target="#assessment-box" hx-swap="innerHTML" hx-disabled-elt="this">
+  ✨ Oceń AI
+</button>
+{% if quota is defined and quota %}
+  <p><small class="muted">Pozostało ocen na dziś: {{ quota.remaining }} z {{ quota.limit }}.</small></p>
+{% endif %}

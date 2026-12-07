@@ -12,7 +12,9 @@ from jobradar.config import get_settings
 from jobradar.db.session import get_engine, get_sessionmaker
 from jobradar.embeddings import EmbeddingError, create_embedding_provider
 from jobradar.embeddings.indexing import embed_pending_cvs, embed_pending_offers
-from jobradar.queue import EMBED_CVS, EMBED_OFFERS
+from jobradar.llm import create_match_scorer
+from jobradar.queue import ASSESS_MATCH, EMBED_CVS, EMBED_OFFERS
+from jobradar.services.assessment import assess_pair
 
 logger = logging.getLogger(__name__)
 
@@ -20,12 +22,15 @@ RETRY_BASE_DELAY_SECONDS = 15
 
 
 async def startup(ctx: dict[str, Any]) -> None:
-    ctx["provider"] = create_embedding_provider(get_settings())
+    settings = get_settings()
+    ctx["provider"] = create_embedding_provider(settings)
+    ctx["scorer"] = create_match_scorer(settings)
     ctx["sessionmaker"] = get_sessionmaker()
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
     await ctx["provider"].aclose()
+    await ctx["scorer"].aclose()
     await get_engine().dispose()
 
 
@@ -51,10 +56,30 @@ async def embed_cvs(ctx: dict[str, Any], cv_ids: list[int] | None = None) -> int
     return await _run(ctx, embed_pending_cvs, cv_ids)
 
 
+async def assess_match(
+    ctx: dict[str, Any], cv_id: int, offer_id: int, reservation_id: int
+) -> int | None:
+    """LLM assessment of one CV-offer pair; returns the stored score.
+
+    Not retried by arq: the scorer already retries transient errors, and a failed job releases
+    its quota reservation, so the user can simply click again.
+    """
+    async with ctx["sessionmaker"]() as session:
+        match = await assess_pair(
+            session,
+            ctx["scorer"],
+            cv_id=cv_id,
+            offer_id=offer_id,
+            reservation_id=reservation_id,
+        )
+        return match.llm_score if match is not None else None
+
+
 class WorkerSettings:
     functions: ClassVar[list[Function]] = [
         func(embed_offers, name=EMBED_OFFERS),
         func(embed_cvs, name=EMBED_CVS),
+        func(assess_match, name=ASSESS_MATCH, max_tries=1, timeout=120),
     ]
     on_startup = startup
     on_shutdown = shutdown

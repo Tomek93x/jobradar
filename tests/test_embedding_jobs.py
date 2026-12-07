@@ -1,10 +1,12 @@
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from arq import Retry
+from arq.jobs import Job, JobStatus
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,7 +20,7 @@ from jobradar.embeddings.indexing import (
     reset_embeddings,
 )
 from jobradar.models import CV, JobOffer
-from jobradar.queue import EMBED_CVS, EMBED_OFFERS, ArqJobQueue
+from jobradar.queue import ASSESS_MATCH, EMBED_CVS, EMBED_OFFERS, ArqJobQueue
 from tests.factories import make_company, make_offer, make_user_with_cv, unit_vector
 
 
@@ -201,32 +203,68 @@ async def test_worker_fails_fast_on_permanent_error(db_session: AsyncSession) ->
 
 def test_worker_settings_register_jobs() -> None:
     names = {f.name for f in worker.WorkerSettings.functions}
-    assert names == {EMBED_OFFERS, EMBED_CVS}
+    assert names == {EMBED_OFFERS, EMBED_CVS, ASSESS_MATCH}
 
 
 # --- queue adapter ---
 
 
 class RecordingRedis:
+    """Mimics ArqRedis.enqueue_job: returns None for an already known job id."""
+
     def __init__(self, fail: bool = False) -> None:
         self.fail = fail
-        self.jobs: list[tuple[str, tuple[Any, ...]]] = []
+        self.jobs: list[tuple[str, tuple[Any, ...], str | None]] = []
 
-    async def enqueue_job(self, function: str, *args: Any) -> None:
+    async def enqueue_job(self, function: str, *args: Any, _job_id: str | None = None) -> object:
         if self.fail:
             raise ConnectionError("redis down")
-        self.jobs.append((function, args))
+        if _job_id is not None and any(job_id == _job_id for *_, job_id in self.jobs):
+            return None
+        self.jobs.append((function, args, _job_id))
+        return object()
 
 
 async def test_arq_job_queue_enqueues() -> None:
     redis = RecordingRedis()
-    await ArqJobQueue(redis).enqueue(EMBED_OFFERS, [1])  # type: ignore[arg-type]
-    assert redis.jobs == [(EMBED_OFFERS, ([1],))]
+    queue = ArqJobQueue(redis)  # type: ignore[arg-type]
+
+    assert await queue.enqueue(EMBED_OFFERS, [1]) == "enqueued"
+    assert await queue.enqueue(ASSESS_MATCH, 1, 2, 3, job_id="assess:x") == "enqueued"
+    assert await queue.enqueue(ASSESS_MATCH, 1, 2, 4, job_id="assess:x") == "duplicate"
+    assert redis.jobs == [(EMBED_OFFERS, ([1],), None), (ASSESS_MATCH, (1, 2, 3), "assess:x")]
 
 
-async def test_arq_job_queue_swallows_redis_errors(caplog: pytest.LogCaptureFixture) -> None:
-    await ArqJobQueue(RecordingRedis(fail=True)).enqueue(EMBED_OFFERS, [1])  # type: ignore[arg-type]
+async def test_arq_job_queue_reports_redis_errors(caplog: pytest.LogCaptureFixture) -> None:
+    queue = ArqJobQueue(RecordingRedis(fail=True))  # type: ignore[arg-type]
+    assert await queue.enqueue(EMBED_OFFERS, [1]) == "failed"
     assert "Could not enqueue" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("status", "success", "expected"),
+    [
+        (JobStatus.queued, None, "pending"),
+        (JobStatus.deferred, None, "pending"),
+        (JobStatus.in_progress, None, "pending"),
+        (JobStatus.complete, True, "done"),
+        (JobStatus.complete, False, "failed"),
+        (JobStatus.not_found, None, "unknown"),
+    ],
+)
+async def test_arq_job_state_mapping(
+    monkeypatch: pytest.MonkeyPatch, status: JobStatus, success: bool | None, expected: str
+) -> None:
+    async def fake_status(self: Job) -> JobStatus:
+        return status
+
+    async def fake_result_info(self: Job) -> Any:
+        return SimpleNamespace(success=success)
+
+    monkeypatch.setattr(Job, "status", fake_status)
+    monkeypatch.setattr(Job, "result_info", fake_result_info)
+
+    assert await ArqJobQueue(RecordingRedis()).job_state("j") == expected  # type: ignore[arg-type]
 
 
 # --- CLI ---

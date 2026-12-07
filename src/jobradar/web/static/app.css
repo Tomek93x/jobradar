@@ -84,6 +84,9 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
 .points.gaps li::marker { content: "✗  "; color: var(--jr-mid); }
 .pending { display: flex; align-items: center; gap: 0.75rem; }
 .muted { color: var(--pico-muted-color); }
+.notice-error { border-left: 4px solid var(--jr-mid); }
+.notice-limit { border-left: 4px solid var(--jr-low); }
+#assessment-box > button { width: auto; }
 
 @media (max-width: 576px) {
   .hide-sm { display: none; }

@@ -23,7 +23,7 @@ from jobradar.config import Settings, get_settings
 from jobradar.db.session import get_session
 from jobradar.llm import FakeMatchScorer, MatchScorer
 from jobradar.main import create_app
-from jobradar.queue import JobQueue, get_job_queue
+from jobradar.queue import EnqueueResult, JobQueue, JobState, get_job_queue
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TEST_SESSION_SECRET = "test-session-secret"
@@ -89,12 +89,29 @@ async def db_session(migrated_database: str) -> AsyncIterator[AsyncSession]:
 
 @dataclass
 class FakeJobQueue:
-    """Records enqueued jobs instead of sending them to Redis."""
+    """Records enqueued jobs instead of sending them to Redis.
+
+    Mimics arq: a job id that was already enqueued is reported as a duplicate. Job states
+    default to "pending" and can be set per job id; `fail_enqueue` simulates a Redis outage.
+    """
 
     jobs: list[tuple[str, tuple[Any, ...]]] = field(default_factory=list)
+    job_ids: list[str] = field(default_factory=list)
+    states: dict[str, JobState] = field(default_factory=dict)
+    fail_enqueue: bool = False
 
-    async def enqueue(self, function: str, *args: Any) -> None:
+    async def enqueue(self, function: str, *args: Any, job_id: str | None = None) -> EnqueueResult:
+        if self.fail_enqueue:
+            return "failed"
+        if job_id is not None:
+            if job_id in self.job_ids:
+                return "duplicate"
+            self.job_ids.append(job_id)
         self.jobs.append((function, args))
+        return "enqueued"
+
+    async def job_state(self, job_id: str) -> JobState:
+        return self.states.get(job_id, "pending" if job_id in self.job_ids else "unknown")
 
 
 @pytest.fixture

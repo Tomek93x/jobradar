@@ -9,13 +9,14 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from jobradar.config import Settings
 from jobradar.embeddings.indexing import cv_embedding_text, offer_embedding_text
 from jobradar.llm import AssessmentResult, LLMError, MatchScorer
 from jobradar.llm.prompt import PROMPT_VERSION
 from jobradar.models import CV, JobOffer, LlmUsage, MatchResult, User
-from jobradar.repositories.matching import top_offers_for_cv
+from jobradar.repositories.matching import similarity_for_offer, top_offers_for_cv
 
 QUOTA_WINDOW = timedelta(hours=24)
 
@@ -265,3 +266,70 @@ async def assess_top_matches(
         key=lambda m: (m.match is None, -(m.match.llm_score or 0) if m.match else 0, -m.similarity),
     )
     return ordered, quota
+
+
+# --- single pair (background job) ---
+
+
+def assessment_job_id(cv_id: int, offer_id: int, input_hash: str) -> str:
+    """Same inputs => same job id, so arq drops duplicate clicks instead of paying twice."""
+    return f"assess:{cv_id}:{offer_id}:{input_hash[:16]}"
+
+
+async def release_reservation(session: AsyncSession, reservation_id: int) -> None:
+    reservation = await session.get(LlmUsage, reservation_id)
+    if reservation is not None:
+        await session.delete(reservation)
+    await session.commit()
+
+
+async def assess_pair(
+    session: AsyncSession,
+    scorer: MatchScorer,
+    *,
+    cv_id: int,
+    offer_id: int,
+    reservation_id: int,
+) -> MatchResult | None:
+    """Assess one CV-offer pair, charged to an already reserved usage row.
+
+    Returns the stored MatchResult, or None if the CV or offer no longer exists. A still-current
+    assessment is reused and the reservation released; on LLM failure the reservation is
+    released and the error re-raised.
+    """
+    cv = await session.get(CV, cv_id)
+    offer = await session.get(JobOffer, offer_id, options=[selectinload(JobOffer.company)])
+    reservation = await session.get(LlmUsage, reservation_id)
+    if cv is None or offer is None or reservation is None:
+        await release_reservation(session, reservation_id)
+        return None
+
+    input_hash = input_hash_for(scorer.model, cv, offer)
+    existing = (
+        await session.execute(
+            select(MatchResult).where(MatchResult.cv_id == cv_id, MatchResult.offer_id == offer_id)
+        )
+    ).scalar_one_or_none()
+    if is_current(existing, input_hash):
+        await release_reservation(session, reservation_id)
+        return existing
+
+    similarity = await similarity_for_offer(session, cv_id, offer_id)
+    try:
+        outcome = await scorer.assess(cv_embedding_text(cv), offer_embedding_text(offer))
+    except Exception:
+        await release_reservation(session, reservation_id)
+        raise
+
+    match = store_assessment(
+        session,
+        existing,
+        cv_id=cv_id,
+        offer_id=offer_id,
+        similarity=similarity if similarity is not None else 0.0,
+        outcome=outcome,
+        input_hash=input_hash,
+        reservation=reservation,
+    )
+    await session.commit()
+    return match

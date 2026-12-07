@@ -8,16 +8,32 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jobradar.api.matches import get_match_scorer
-from jobradar.auth import first_demo_user, get_optional_user, get_owned_cv, log_in, log_out
+from jobradar.auth import (
+    client_ip,
+    first_demo_user,
+    get_optional_user,
+    get_owned_cv,
+    log_in,
+    log_out,
+)
 from jobradar.config import Settings, get_settings
 from jobradar.db.session import get_session
 from jobradar.llm import MatchScorer
 from jobradar.matching_scale import match_level, match_percent
-from jobradar.models import CV, User
-from jobradar.queue import EMBED_CVS, JobQueue, get_job_queue
+from jobradar.models import CV, JobOffer, User
+from jobradar.queue import ASSESS_MATCH, EMBED_CVS, JobQueue, get_job_queue
 from jobradar.repositories import offers as offers_repo
 from jobradar.repositories.matching import similarity_for_offer, top_offers_for_cv
-from jobradar.services.assessment import current_assessments
+from jobradar.services.assessment import (
+    QuotaExceededError,
+    assessment_job_id,
+    current_assessments,
+    get_quota,
+    input_hash_for,
+    quota_subject_for,
+    release_reservation,
+    reserve_quota,
+)
 from jobradar.web.templating import templates
 
 MATCH_LIST_SIZE = 20
@@ -135,6 +151,7 @@ async def offer_detail(
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Offer not found")
     similarity = await similarity_for_offer(session, cv.id, offer.id)
     assessment = (await current_assessments(session, scorer.model, cv, [offer])).get(offer.id)
+    quota = await get_quota(session, quota_subject_for(current, client_ip(request), settings))
     return render(
         request,
         "offer.html",
@@ -143,4 +160,106 @@ async def offer_detail(
         offer=offer,
         match=scale(similarity, settings) if similarity is not None else None,
         assessment=assessment,
+        quota=quota,
     )
+
+
+# --- AI assessment (background job + HTMX polling) ---
+
+POLL_INTERVAL_SECONDS = 2
+MAX_POLLS = 60  # ~2 minutes; then the UI reports a problem instead of spinning forever
+
+
+def fragment(request: Request, name: str, **context: Any) -> HTMLResponse:
+    return templates.TemplateResponse(request, name, context)
+
+
+async def _load_pair(
+    session: AsyncSession, user: User, cv_id: int, offer_id: int
+) -> tuple[CV, JobOffer]:
+    cv = await get_owned_cv(session, user, cv_id)
+    offer = await offers_repo.get_offer(session, offer_id)
+    if offer is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Offer not found")
+    return cv, offer
+
+
+@router.post(
+    "/app/cvs/{cv_id}/offers/{offer_id}/assessment",
+    name="start_assessment",
+    response_class=HTMLResponse,
+)
+async def start_assessment(
+    request: Request,
+    cv_id: int,
+    offer_id: int,
+    user: OptionalUserDep,
+    session: SessionDep,
+    settings: SettingsDep,
+    scorer: ScorerDep,
+    queue: QueueDep,
+) -> HTMLResponse:
+    current = page_user(user)
+    cv, offer = await _load_pair(session, current, cv_id, offer_id)
+    ids = {"cv_id": cv.id, "offer_id": offer.id}
+
+    input_hash = input_hash_for(scorer.model, cv, offer)
+    cached = (await current_assessments(session, scorer.model, cv, [offer])).get(offer.id)
+    if cached is not None:
+        return fragment(request, "_assessment.html", assessment=cached)
+
+    subject = quota_subject_for(current, client_ip(request), settings)
+    try:
+        (reservation,) = await reserve_quota(session, subject, scorer.model, 1)
+    except QuotaExceededError as exc:
+        return fragment(request, "_assessment_limit.html", quota=exc.quota, **ids)
+
+    job_id = assessment_job_id(cv.id, offer.id, input_hash)
+    result = await queue.enqueue(ASSESS_MATCH, cv.id, offer.id, reservation.id, job_id=job_id)
+    if result != "enqueued":
+        # "duplicate": the same assessment is already running and will be shown when done.
+        await release_reservation(session, reservation.id)
+    if result == "failed":
+        return fragment(
+            request,
+            "_assessment_error.html",
+            message="Kolejka zadań jest chwilowo niedostępna. Spróbuj ponownie za chwilę.",
+            **ids,
+        )
+    return fragment(request, "_assessment_pending.html", job_id=job_id, poll=1, **ids)
+
+
+@router.get(
+    "/app/cvs/{cv_id}/offers/{offer_id}/assessment",
+    name="poll_assessment",
+    response_class=HTMLResponse,
+)
+async def poll_assessment(
+    request: Request,
+    cv_id: int,
+    offer_id: int,
+    job: str,
+    user: OptionalUserDep,
+    session: SessionDep,
+    scorer: ScorerDep,
+    queue: QueueDep,
+    poll: int = 1,
+) -> HTMLResponse:
+    current = page_user(user)
+    cv, offer = await _load_pair(session, current, cv_id, offer_id)
+    ids = {"cv_id": cv.id, "offer_id": offer.id}
+
+    done = (await current_assessments(session, scorer.model, cv, [offer])).get(offer.id)
+    if done is not None:
+        return fragment(request, "_assessment.html", assessment=done)
+
+    state = await queue.job_state(job)
+    if state == "pending" and poll < MAX_POLLS:
+        return fragment(request, "_assessment_pending.html", job_id=job, poll=poll + 1, **ids)
+    message = (
+        "Ocena trwa dłużej niż zwykle. Spróbuj ponownie za chwilę."
+        if state == "pending"
+        else "Nie udało się uzyskać oceny AI (usługa modelu może być przeciążona). "
+        "Nie wliczyliśmy tej próby do limitu."
+    )
+    return fragment(request, "_assessment_error.html", message=message, **ids)

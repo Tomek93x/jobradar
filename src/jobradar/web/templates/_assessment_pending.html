@@ -1,0 +1,8 @@
+{# Waiting for the background job. Polls once after 2 s; the response replaces this fragment,
+   so polling stops as soon as the server returns a result or an error. #}
+<div class="pending"
+     hx-get="{{ url_for('poll_assessment', cv_id=cv_id, offer_id=offer_id) }}?job={{ job_id | urlencode }}&poll={{ poll }}"
+     hx-trigger="load delay:2s" hx-target="#assessment-box" hx-swap="innerHTML">
+  <span aria-busy="true"></span>
+  <span>AI analizuje dopasowanie…</span>
+</div>

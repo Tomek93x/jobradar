@@ -117,6 +117,18 @@ Oferty są zwracane od najwyższej oceny, a wyniki zapisują się w `match_resul
 - **Błędy:** 429 i 5xx od dostawcy są ponawiane (do 3 prób). Częściowa awaria zwraca oferty
   bez oceny, a całkowita kończy się kodem `503`.
 
+### Przycisk „Oceń AI” w interfejsie
+Na stronie oferty ocena działa w tle, bez blokowania żądania HTTP:
+1. `POST /app/cvs/{cv}/offers/{offer}/assessment` sprawdza cache. Jeśli oceny nie ma, rezerwuje
+   jedno wywołanie z limitu i zleca zadanie arq `assess_match`. Identyfikator zadania jest
+   deterministyczny (CV, oferta, hash wejścia), więc podwójne kliknięcie nie uruchamia
+   drugiego zadania ani nie pobiera drugiej opłaty z limitu.
+2. Odpowiedź to fragment HTML ze spinnerem, który co 2 s odpytuje `GET …/assessment?job=…`
+   (HTMX). Gdy wynik jest w bazie, serwer zwraca ocenę i odpytywanie się kończy.
+3. Jeśli zadanie się nie powiedzie albo kolejka jest niedostępna, rezerwacja wraca do limitu,
+   a użytkownik widzi komunikat z przyciskiem „Spróbuj ponownie”. Po około 2 minutach
+   odpytywanie się poddaje.
+
 ## Model danych
 | Tabela | Opis |
 |---|---|

@@ -29,12 +29,13 @@
 
 <section id="assessment-section">
   <h2>Ocena AI</h2>
-  {% block assessment %}
+  <div id="assessment-box" aria-live="polite">
     {% if assessment %}
       {% include "_assessment.html" %}
     {% else %}
-      <p class="muted">Ocena AI będzie dostępna w kolejnym kroku.</p>
+      {% set cv_id, offer_id = cv.id, offer.id %}
+      {% include "_assessment_start.html" %}
     {% endif %}
-  {% endblock %}
+  </div>
 </section>
 {% endblock %}

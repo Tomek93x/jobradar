@@ -63,7 +63,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     async def redirect_to_landing(request: Request, exc: Exception) -> Response:
-        return RedirectResponse(request.url_for("landing"), status_code=303)
+        landing = str(request.url_for("landing"))
+        if request.headers.get("HX-Request"):
+            # A redirect would be swapped into the page fragment; ask HTMX to navigate instead.
+            return Response(status_code=200, headers={"HX-Redirect": landing})
+        return RedirectResponse(landing, status_code=303)
 
     app.add_exception_handler(LoginRequiredError, redirect_to_landing)
     app.include_router(web_router)
