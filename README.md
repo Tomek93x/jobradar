@@ -11,6 +11,23 @@ embeddingów (PostgreSQL + pgvector) i **ocenia dopasowanie przez LLM**.
 Demo działa na **przygotowanej bazie ofert** (seed), bez scrapowania na żywo.
 Konto demo pozwala zalogować się **jednym kliknięciem**.
 
+## Zrzuty ekranu
+| Strona startowa | Dopasowane oferty | Oferta z oceną AI |
+|---|---|---|
+| ![Strona startowa](docs/screenshots/landing-desktop.png) | ![Dopasowania](docs/screenshots/matches-desktop.png) | ![Ocena AI](docs/screenshots/offer-desktop.png) |
+
+Na telefonie (390 px):
+
+<p>
+  <img src="docs/screenshots/landing-mobile.png" alt="Strona startowa na telefonie" width="230">
+  <img src="docs/screenshots/matches-mobile.png" alt="Dopasowania na telefonie" width="230">
+  <img src="docs/screenshots/offer-mobile.png" alt="Ocena AI na telefonie" width="230">
+</p>
+
+Zrzuty robi `scripts/screenshots.py` (Playwright z zainstalowanym Chrome:
+`pip install -e ".[screenshots]"`, potem `python scripts/screenshots.py` przy działającej
+aplikacji). Skrypt przy okazji sprawdza, że na telefonie strona nie przewija się w poziomie.
+
 ## Stack
 FastAPI (async) · SQLAlchemy 2.0 + Alembic · PostgreSQL + pgvector · Redis + arq ·
 Jinja2 + HTMX · pytest · ruff · mypy · Docker Compose · docelowo k3s + Helm na VPS.
@@ -23,7 +40,8 @@ Jinja2 + HTMX · pytest · ruff · mypy · Docker Compose · docelowo k3s + Helm
 - [x] Embeddingi: dostawca Gemini lub offline `fake`, liczone w tle przez worker arq
 - [x] Wyszukiwanie wektorowe: `GET /cvs/{cv_id}/matches?limit=N` (top N ofert, cosine, HNSW)
 - [x] Ocena dopasowania przez LLM: `POST /cvs/{cv_id}/matches/assessments` (Gemini Flash, cache, limit dzienny)
-- [ ] Frontend HTMX + konto demo
+- [x] Frontend HTMX + Pico CSS: strona startowa, logowanie demo jednym kliknięciem, dopasowania, szczegóły oferty, „Oceń AI” w tle
+- [x] Autoryzacja: dopasowania tylko dla właściciela CV, demo tylko do odczytu, limit LLM dla demo na IP
 - [ ] Wdrożenie: k3s + Helm na VPS
 
 ## Uruchomienie lokalne

@@ -1,5 +1,7 @@
 /* JobRadar: small layer on top of Pico CSS. Mobile first. */
-:root {
+/* Pico sets its colours on `:root:not([data-theme=dark])` (specificity 0,2,0); the tripled
+   :root wins over it without !important, in light and dark mode alike. */
+:root:root:root {
   --jr-accent: #4f46e5;
   --jr-good: #16a34a;
   --jr-ok: #65a30d;
@@ -28,7 +30,7 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
 .hero .lead { font-size: 1.15rem; color: var(--pico-muted-color); }
 .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem;
   color: var(--jr-accent); font-weight: 600; margin-bottom: 0.5rem; }
-.cta { font-size: 1.1rem; padding: 0.8rem 1.6rem; }
+.cta { font-size: 1.1rem; padding: 0.8rem 1.6rem; width: auto; }
 .steps article h3 { font-size: 1.1rem; }
 .step { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%;
   background: var(--jr-accent); color: #fff; font-size: 0.95rem; margin-right: 0.35rem; }
@@ -77,7 +79,8 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
 
 /* AI assessment */
 .assessment-score { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
-.assessment-score .score-value { font-size: 2.5rem; }
+.assessment-score .score-value { font-size: 2.5rem; white-space: nowrap; }
+.assessment-score p { margin: 0; }
 .points { padding-left: 1.2rem; }
 .points li { margin-bottom: 0.35rem; }
 .points.strengths li::marker { content: "✓  "; color: var(--jr-good); }
@@ -91,6 +94,8 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
 @media (max-width: 576px) {
   .hide-sm { display: none; }
   .offer-card { padding: 0.85rem; }
+  .assessment-score { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
   .assessment-score .score-value { font-size: 2rem; }
+  .cta { width: 100%; }
   body > header nav ul:last-child li { padding-inline: 0.35rem; }
 }
