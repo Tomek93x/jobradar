@@ -11,17 +11,29 @@ from jobradar.config import Settings
 from jobradar.embeddings import FakeEmbeddingProvider
 from jobradar.embeddings.indexing import embed_pending_cvs, embed_pending_offers
 from jobradar.llm import AssessmentResult, FakeMatchScorer, LLMError
-from jobradar.models import JobOffer, LlmUsage, MatchResult
+from jobradar.models import JobOffer, LlmUsage, MatchResult, User
 from jobradar.queue import EMBED_CVS
-from jobradar.services.assessment import assessment_input_hash
-from tests.conftest import FakeJobQueue
+from jobradar.services.assessment import (
+    QuotaExceededError,
+    QuotaSubject,
+    assessment_input_hash,
+    get_quota,
+    quota_subject_for,
+    reserve_quota,
+)
+from tests.conftest import FakeJobQueue, login_as
 from tests.factories import make_company, make_offer, make_user_with_cv
 
 CV_SKILLS = "Python, FastAPI, PostgreSQL"  # content of the factory CV
 
 
-async def setup_cv_with_offers(session: AsyncSession, descriptions: Sequence[str]) -> int:
-    cv_id = (await make_user_with_cv(session)).id
+async def setup_cv_with_offers(
+    session: AsyncSession, descriptions: Sequence[str], client: AsyncClient | None = None
+) -> int:
+    cv = await make_user_with_cv(session)  # a demo user: quota is per client IP
+    cv_id = cv.id
+    if client is not None:
+        login_as(client, cv.user_id)
     company = await make_company(session)
     for i, description in enumerate(descriptions):
         await make_offer(session, company, title=f"offer {i}", description=description)
@@ -52,7 +64,7 @@ async def usage_count(session: AsyncSession) -> int:
 async def test_assessments_are_ranked_by_llm_score_and_stored(
     client: AsyncClient, db_session: AsyncSession, match_scorer: FakeMatchScorer
 ) -> None:
-    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS)
+    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS, client)
 
     body = await assess(client, cv_id, limit=3)
 
@@ -76,7 +88,7 @@ async def test_assessments_are_ranked_by_llm_score_and_stored(
 async def test_repeated_request_is_served_from_cache(
     client: AsyncClient, db_session: AsyncSession, match_scorer: FakeMatchScorer
 ) -> None:
-    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS)
+    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS, client)
     first = await assess(client, cv_id, limit=3)
 
     second = await assess(client, cv_id, limit=3)
@@ -92,7 +104,7 @@ async def test_repeated_request_is_served_from_cache(
 async def test_changed_offer_is_reassessed_others_stay_cached(
     client: AsyncClient, db_session: AsyncSession, match_scorer: FakeMatchScorer
 ) -> None:
-    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS)
+    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS, client)
     await assess(client, cv_id, limit=3)
     await db_session.execute(
         update(JobOffer).where(JobOffer.title == "offer 1").values(description="Python only.")
@@ -122,8 +134,8 @@ async def test_quota_exceeded_returns_429_without_calling_llm(
     match_scorer: FakeMatchScorer,
     app_settings: Settings,
 ) -> None:
-    app_settings.llm_daily_limit_per_user = 2
-    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS)
+    app_settings.llm_daily_limit_per_ip = 2
+    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS, client)
 
     response = await client.post(f"/cvs/{cv_id}/matches/assessments", params={"limit": 3})
 
@@ -146,8 +158,8 @@ async def test_quota_exceeded_returns_429_without_calling_llm(
 async def test_usage_older_than_24h_does_not_count(
     client: AsyncClient, db_session: AsyncSession, app_settings: Settings
 ) -> None:
-    app_settings.llm_daily_limit_per_user = 1
-    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS[:1])
+    app_settings.llm_daily_limit_per_ip = 1
+    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS[:1], client)
     await assess(client, cv_id, limit=1)
     await db_session.execute(
         update(LlmUsage).values(created_at=LlmUsage.created_at - timedelta(hours=25))
@@ -176,7 +188,7 @@ class FlakyScorer(FakeMatchScorer):
 async def test_partial_llm_failure_returns_other_assessments(
     client: AsyncClient, db_session: AsyncSession, match_scorer: FlakyScorer
 ) -> None:
-    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS)
+    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS, client)
 
     body = await assess(client, cv_id, limit=3)
 
@@ -191,7 +203,7 @@ async def test_partial_llm_failure_returns_other_assessments(
 async def test_total_llm_failure_returns_503(
     client: AsyncClient, db_session: AsyncSession, match_scorer: FlakyScorer
 ) -> None:
-    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS)
+    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS, client)
 
     response = await client.post(f"/cvs/{cv_id}/matches/assessments", params={"limit": 3})
 
@@ -199,14 +211,24 @@ async def test_total_llm_failure_returns_503(
     assert await usage_count(db_session) == 0
 
 
-async def test_assessments_for_unknown_cv_return_404(client: AsyncClient) -> None:
+async def test_assessments_for_unknown_cv_return_404(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    await setup_cv_with_offers(db_session, [], client)
     assert (await client.post("/cvs/999999/matches/assessments")).status_code == 404
+
+
+async def test_assessments_require_login(client: AsyncClient, db_session: AsyncSession) -> None:
+    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS[:1])
+    assert (await client.post(f"/cvs/{cv_id}/matches/assessments")).status_code == 401
 
 
 async def test_assessments_for_cv_without_embedding_return_409(
     client: AsyncClient, db_session: AsyncSession, job_queue: FakeJobQueue
 ) -> None:
-    cv_id = (await make_user_with_cv(db_session)).id
+    cv = await make_user_with_cv(db_session)
+    cv_id = cv.id
+    login_as(client, cv.user_id)
 
     response = await client.post(f"/cvs/{cv_id}/matches/assessments")
 
@@ -215,7 +237,35 @@ async def test_assessments_for_cv_without_embedding_return_409(
 
 
 async def test_assessments_limit_is_capped(client: AsyncClient, db_session: AsyncSession) -> None:
-    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS[:1])
+    cv_id = await setup_cv_with_offers(db_session, THREE_OFFERS[:1], client)
     url = f"/cvs/{cv_id}/matches/assessments"
     assert (await client.post(url, params={"limit": 11})).status_code == 422
     assert (await client.post(url, params={"limit": 0})).status_code == 422
+
+
+# --- quota subjects ---
+
+
+def test_demo_users_are_charged_per_ip_others_per_user(app_settings: Settings) -> None:
+    demo = User(id=1, email="d@example.com", full_name="D", is_demo=True)
+    regular = User(id=2, email="r@example.com", full_name="R", is_demo=False)
+    app_settings.llm_daily_limit_per_ip, app_settings.llm_daily_limit_per_user = 5, 50
+
+    assert quota_subject_for(demo, "203.0.113.7", app_settings) == QuotaSubject(
+        "ip:203.0.113.7", 1, 5
+    )
+    assert quota_subject_for(regular, "203.0.113.7", app_settings) == QuotaSubject("user:2", 2, 50)
+
+
+async def test_quota_is_separate_per_ip(db_session: AsyncSession) -> None:
+    cv = await make_user_with_cv(db_session)
+    first = QuotaSubject("ip:198.51.100.1", cv.user_id, limit=2)
+    second = QuotaSubject("ip:198.51.100.2", cv.user_id, limit=2)
+
+    await reserve_quota(db_session, first, "m", 2)
+    with pytest.raises(QuotaExceededError):
+        await reserve_quota(db_session, first, "m", 1)
+    await reserve_quota(db_session, second, "m", 2)  # another visitor is unaffected
+
+    assert (await get_quota(db_session, first)).remaining == 0
+    assert (await get_quota(db_session, second)).used == 2

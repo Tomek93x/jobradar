@@ -1,4 +1,6 @@
 import asyncio
+import base64
+import json
 import os
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass, field
@@ -9,6 +11,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
+from itsdangerous import TimestampSigner
+from pydantic import SecretStr
 from sqlalchemy import event, text
 from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -22,6 +26,8 @@ from jobradar.main import create_app
 from jobradar.queue import JobQueue, get_job_queue
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+TEST_SESSION_SECRET = "test-session-secret"
+TEST_ADMIN_TOKEN = "test-admin-token"
 
 # Separate database on the docker compose Postgres; recreated on every test session.
 TEST_DATABASE_URL = os.environ.get(
@@ -104,7 +110,20 @@ def match_scorer() -> FakeMatchScorer:
 @pytest.fixture
 def app_settings() -> Settings:
     """Settings independent of the developer's local .env (which may enable real providers)."""
-    return Settings(_env_file=None, llm_daily_limit_per_user=10)
+    return Settings(
+        _env_file=None,
+        llm_daily_limit_per_user=10,
+        llm_daily_limit_per_ip=10,
+        session_secret=SecretStr(TEST_SESSION_SECRET),
+        admin_api_token=SecretStr(TEST_ADMIN_TOKEN),
+    )
+
+
+def login_as(client: AsyncClient, user_id: int) -> None:
+    """Put a valid signed session cookie on the client (same format as Starlette's middleware)."""
+    payload = base64.b64encode(json.dumps({"user_id": user_id}).encode())
+    cookie = TimestampSigner(TEST_SESSION_SECRET).sign(payload).decode()
+    client.cookies.set("jobradar_session", cookie)
 
 
 @pytest.fixture
@@ -115,7 +134,7 @@ async def client(
     app_settings: Settings,
 ) -> AsyncIterator[AsyncClient]:
     # ASGITransport does not run the lifespan, so neither Redis nor the real engine is touched.
-    app = create_app()
+    app = create_app(app_settings)
 
     async def override_get_session() -> AsyncIterator[AsyncSession]:
         yield db_session

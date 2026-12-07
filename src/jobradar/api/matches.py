@@ -3,10 +3,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jobradar.auth import client_ip, get_owned_cv, require_user
 from jobradar.config import Settings, get_settings
 from jobradar.db.session import get_session
 from jobradar.llm import LLMError, MatchScorer
-from jobradar.models import CV
+from jobradar.models import User
 from jobradar.queue import EMBED_CVS, JobQueue, get_job_queue
 from jobradar.repositories.matching import CvEmbeddingState, cv_embedding_state, top_offers_for_cv
 from jobradar.schemas.assessment import (
@@ -17,29 +18,42 @@ from jobradar.schemas.assessment import (
 )
 from jobradar.schemas.match import CvMatches, OfferMatch
 from jobradar.schemas.offer import OfferRead
-from jobradar.services.assessment import AssessedMatch, QuotaExceededError, assess_top_matches
+from jobradar.services.assessment import (
+    AssessedMatch,
+    QuotaExceededError,
+    assess_top_matches,
+    quota_subject_for,
+)
 
 router = APIRouter(prefix="/cvs", tags=["matching"])
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 QueueDep = Annotated[JobQueue, Depends(get_job_queue)]
+UserDep = Annotated[User, Depends(require_user)]
 
 
 @router.get(
     "/{cv_id}/matches",
     response_model=CvMatches,
-    responses={409: {"description": "CV embedding is not computed yet"}},
+    responses={
+        401: {"description": "Not logged in"},
+        404: {"description": "No such CV owned by the current user"},
+        409: {"description": "CV embedding is not computed yet"},
+    },
 )
 async def match_offers(
     cv_id: int,
     session: SessionDep,
     queue: QueueDep,
+    user: UserDep,
     limit: Annotated[int, Query(ge=1, le=50)] = 10,
 ) -> CvMatches:
-    """Top `limit` offers most similar to the CV (cosine similarity of embeddings)."""
+    """Top `limit` offers most similar to the CV (cosine similarity of embeddings).
+
+    Only for the logged-in owner of the CV.
+    """
+    await get_owned_cv(session, user, cv_id)
     state = await cv_embedding_state(session, cv_id)
-    if state is CvEmbeddingState.MISSING_CV:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="CV not found")
     if state is CvEmbeddingState.PENDING:
         # Make sure the vector is on its way (the job is a no-op if it already exists).
         await queue.enqueue(EMBED_CVS, [cv_id])
@@ -67,15 +81,19 @@ def get_match_scorer(request: Request) -> MatchScorer:
     "/{cv_id}/matches/assessments",
     response_model=AssessedMatches,
     responses={
+        401: {"description": "Not logged in"},
+        404: {"description": "No such CV owned by the current user"},
         409: {"description": "CV embedding is not computed yet"},
-        429: {"description": "Daily LLM quota of the CV owner exceeded"},
+        429: {"description": "Daily LLM quota exceeded (per user, or per IP for demo)"},
         503: {"description": "LLM provider unavailable"},
     },
 )
 async def assess_matches(
+    request: Request,
     cv_id: int,
     session: SessionDep,
     queue: QueueDep,
+    user: UserDep,
     scorer: Annotated[MatchScorer, Depends(get_match_scorer)],
     settings: Annotated[Settings, Depends(get_settings)],
     limit: Annotated[int, Query(ge=1, le=10)] = 5,
@@ -83,8 +101,9 @@ async def assess_matches(
     """LLM assessment (score 0-100, strengths, gaps, rationale) of the CV's top `limit` matches.
 
     Results are cached per (CV, offer) and recomputed only when either text, the model or the
-    prompt changes. Only new LLM calls count against the owner's 24 h quota.
+    prompt changes. Only new LLM calls count against the 24 h quota.
     """
+    cv = await get_owned_cv(session, user, cv_id)
     state = await cv_embedding_state(session, cv_id)
     if state is CvEmbeddingState.MISSING_CV:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="CV not found")
@@ -93,16 +112,13 @@ async def assess_matches(
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail="CV embedding is not ready yet, try again shortly"
         )
-    cv = await session.get(CV, cv_id)
-    assert cv is not None
-
     try:
         matches, quota = await assess_top_matches(
             session,
             scorer,
             cv,
             limit=limit,
-            daily_limit=settings.llm_daily_limit_per_user,
+            subject=quota_subject_for(user, client_ip(request), settings),
             max_concurrency=settings.llm_max_concurrency,
         )
     except QuotaExceededError as exc:

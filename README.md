@@ -76,10 +76,22 @@ mypy src tests migrations
 - Worker arq (`embed_offers`, `embed_cvs`) uzupełnia brakujące wektory partiami.
   Utworzenie oferty albo zmiana jej treści przez API automatycznie zleca jej przeliczenie.
 
+## Autoryzacja
+- **Logowanie:** przycisk „Wypróbuj demo” loguje jednym kliknięciem na konto demo. Sesja jest
+  w podpisanym ciasteczku (HttpOnly, SameSite=Lax, opcjonalnie Secure), bez haseł.
+- **Dopasowania i oceny** (`/cvs/{id}/…` oraz strony `/app/…`) są dostępne tylko dla
+  zalogowanego właściciela CV. Cudze CV zwraca `404`, brak sesji zwraca `401` (API) albo
+  przekierowanie (strony).
+- **Zapis ofert** (`POST/PATCH/DELETE /offers`) wymaga tokena administratora
+  (`Authorization: Bearer $JOBRADAR_ADMIN_API_TOKEN`). Sesja demo jest tylko do odczytu, a odczyt
+  ofert jest publiczny.
+
 ## Dopasowanie ofert do CV
 `GET /cvs/{cv_id}/matches?limit=10` zwraca oferty posortowane malejąco po podobieństwie
-cosinusowym (`similarity` w zakresie -1..1) razem z danymi firmy. Endpoint wykonuje dokładnie
-dwa zapytania SQL niezależnie od `limit`:
+cosinusowym (`similarity` w zakresie -1..1) razem z danymi firmy. Endpoint wykonuje stałą
+liczbę zapytań SQL (4) niezależnie od `limit`:
+- użytkownik z sesji;
+- sprawdzenie, czy CV należy do niego;
 - stan embeddingu CV;
 - jedno zapytanie po oferty z dołączonymi firmami, z wektorem CV pobieranym w podzapytaniu
   i obsługiwane przez indeks HNSW.
@@ -97,8 +109,10 @@ Oferty są zwracane od najwyższej oceny, a wyniki zapisują się w `match_resul
 - **Cache:** kluczem jest hash wersji promptu, modelu, tekstu CV i tekstu oferty. Powtórne
   zapytanie nie wywołuje LLM. Zmiana CV, oferty, modelu albo promptu unieważnia tylko te pary,
   których dotyczy.
-- **Limit:** `JOBRADAR_LLM_DAILY_LIMIT_PER_USER` (domyślnie 30) nowych wywołań LLM na
-  właściciela CV w oknie 24 h. Wyniki z cache są darmowe. Po przekroczeniu limitu endpoint
+- **Limit:** nowe wywołania LLM w oknie 24 h. Zwykłe konto ma limit na użytkownika
+  (`JOBRADAR_LLM_DAILY_LIMIT_PER_USER`, domyślnie 30). Wspólne konto demo ma limit na adres IP
+  (`JOBRADAR_LLM_DAILY_LIMIT_PER_IP`, domyślnie 20), żeby jeden odwiedzający nie wyczerpał
+  dema innym. Wyniki z cache są darmowe. Po przekroczeniu limitu endpoint
   zwraca `429` i nie wykonuje żadnego wywołania. Wywołania, które się nie powiodły, nie są liczone.
 - **Błędy:** 429 i 5xx od dostawcy są ponawiane (do 3 prób). Częściowa awaria zwraca oferty
   bez oceny, a całkowita kończy się kodem `503`.

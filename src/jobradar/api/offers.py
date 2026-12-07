@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from jobradar.auth import require_admin
 from jobradar.db.session import get_session
 from jobradar.embeddings.indexing import OFFER_TEXT_FIELDS
 from jobradar.models import JobOffer, WorkMode
@@ -20,6 +21,8 @@ router = APIRouter(prefix="/offers", tags=["offers"])
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 QueueDep = Annotated[JobQueue, Depends(get_job_queue)]
+# Writes to shared offer data need the admin token; the demo session is read-only.
+ADMIN_ONLY = [Depends(require_admin)]
 
 
 async def _get_or_404(session: AsyncSession, offer_id: int) -> JobOffer:
@@ -61,7 +64,9 @@ async def get_offer(offer_id: int, session: SessionDep) -> JobOffer:
     return await _get_or_404(session, offer_id)
 
 
-@router.post("", response_model=OfferRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=OfferRead, status_code=status.HTTP_201_CREATED, dependencies=ADMIN_ONLY
+)
 async def create_offer(payload: OfferCreate, session: SessionDep, queue: QueueDep) -> JobOffer:
     if not await repo.company_exists(session, payload.company_id):
         raise HTTPException(
@@ -76,7 +81,7 @@ async def create_offer(payload: OfferCreate, session: SessionDep, queue: QueueDe
     return offer
 
 
-@router.patch("/{offer_id}", response_model=OfferRead)
+@router.patch("/{offer_id}", response_model=OfferRead, dependencies=ADMIN_ONLY)
 async def update_offer(
     offer_id: int, payload: OfferUpdate, session: SessionDep, queue: QueueDep
 ) -> JobOffer:
@@ -106,7 +111,7 @@ async def update_offer(
     return updated
 
 
-@router.delete("/{offer_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{offer_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=ADMIN_ONLY)
 async def delete_offer(offer_id: int, session: SessionDep) -> Response:
     offer = await _get_or_404(session, offer_id)
     await repo.delete_offer(session, offer)

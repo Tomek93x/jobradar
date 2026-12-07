@@ -6,8 +6,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jobradar.models import Company, JobOffer
 from jobradar.queue import EMBED_OFFERS
-from tests.conftest import FakeJobQueue
-from tests.factories import make_company, unit_vector
+from tests.conftest import TEST_ADMIN_TOKEN, FakeJobQueue, login_as
+from tests.factories import make_company, make_user_with_cv, unit_vector
+
+
+@pytest.fixture
+def client(client: AsyncClient) -> AsyncClient:
+    """Offer writes require the admin token; reads are public."""
+    client.headers["Authorization"] = f"Bearer {TEST_ADMIN_TOKEN}"
+    return client
 
 
 def offer_payload(company: Company, **overrides: Any) -> dict[str, Any]:
@@ -291,3 +298,40 @@ async def test_patch_without_text_change_keeps_embedding(
     await db_session.refresh(offer)
     assert offer.embedding is not None
     assert job_queue.jobs == []
+
+
+# --- authorization ---
+
+
+async def test_offer_writes_require_admin_token(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    company = await make_company(db_session)
+    created = await create(client, company)
+    del client.headers["Authorization"]
+
+    assert (await client.post("/offers", json=offer_payload(company))).status_code == 401
+    assert (await client.patch(f"/offers/{created['id']}", json={"title": "x"})).status_code == 401
+    assert (await client.delete(f"/offers/{created['id']}")).status_code == 401
+    # Reads stay public.
+    assert (await client.get(f"/offers/{created['id']}")).status_code == 200
+    assert (await client.get("/offers")).status_code == 200
+
+
+async def test_wrong_admin_token_is_forbidden(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    company = await make_company(db_session)
+    client.headers["Authorization"] = "Bearer not-the-token"
+    assert (await client.post("/offers", json=offer_payload(company))).status_code == 403
+
+
+async def test_demo_session_is_read_only(client: AsyncClient, db_session: AsyncSession) -> None:
+    company = await make_company(db_session)
+    created = await create(client, company)
+    cv = await make_user_with_cv(db_session)  # demo user
+    del client.headers["Authorization"]
+    login_as(client, cv.user_id)
+
+    assert (await client.patch(f"/offers/{created['id']}", json={"title": "x"})).status_code == 401
+    assert (await client.delete(f"/offers/{created['id']}")).status_code == 401
