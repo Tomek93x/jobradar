@@ -106,6 +106,11 @@ Oferty są zwracane od najwyższej oceny, a wyniki zapisują się w `match_resul
 
 - **Dostawca:** `JOBRADAR_LLM_PROVIDER=gemini` używa `gemini-2.5-flash` z wymuszonym schematem JSON
   i wyłączonym „thinking” (odpowiedź w około 1,5 s zamiast 8 s). Domyślny `fake` działa offline.
+- **Prompt** (`match-v2`): instrukcje są po angielsku, ale odpowiedź zawsze po polsku, bo taki
+  jest język interfejsu, nawet dla ofert po angielsku. Punkty to krótkie frazy rzeczownikowe
+  (do 12 słów), bez formy osobowej i rodzaju gramatycznego, a uzasadnienie ma do 40 słów.
+  Prompt zabrania anglicyzmów („gap”), urzędowych wypełniaczy i powtórzeń. Zmiana wersji
+  promptu unieważnia cache.
 - **Cache:** kluczem jest hash wersji promptu, modelu, tekstu CV i tekstu oferty. Powtórne
   zapytanie nie wywołuje LLM. Zmiana CV, oferty, modelu albo promptu unieważnia tylko te pary,
   których dotyczy.
@@ -114,6 +119,10 @@ Oferty są zwracane od najwyższej oceny, a wyniki zapisują się w `match_resul
   (`JOBRADAR_LLM_DAILY_LIMIT_PER_IP`, domyślnie 20), żeby jeden odwiedzający nie wyczerpał
   dema innym. Wyniki z cache są darmowe. Po przekroczeniu limitu endpoint
   zwraca `429` i nie wykonuje żadnego wywołania. Wywołania, które się nie powiodły, nie są liczone.
+  Rezerwacja limitu odbywa się pod blokadą doradczą Postgresa (`pg_advisory_xact_lock`) na
+  kluczu limitu, więc równoległe żądania nie przekroczą limitu. Sprawdza to
+  `tests/test_concurrency.py` na osobnych połączeniach z prawdziwymi commitami: bez blokady
+  test wykrywa przekroczenie.
 - **Błędy:** 429 i 5xx od dostawcy są ponawiane (do 3 prób). Częściowa awaria zwraca oferty
   bez oceny, a całkowita kończy się kodem `503`.
 
