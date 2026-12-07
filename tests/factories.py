@@ -24,11 +24,12 @@ async def make_offer(
     company: Company,
     title: str = "Python Developer",
     embedding: list[float] | None = None,
+    description: str = "Build async APIs with FastAPI.",
 ) -> JobOffer:
     offer = JobOffer(
         company=company,
         title=title,
-        description="Build async APIs with FastAPI.",
+        description=description,
         work_mode=WorkMode.REMOTE,
         embedding=embedding,
     )

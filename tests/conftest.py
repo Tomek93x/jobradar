@@ -9,8 +9,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
-from sqlalchemy.engine import make_url
+from sqlalchemy import event, text
+from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -108,3 +108,37 @@ async def client(db_session: AsyncSession, job_queue: FakeJobQueue) -> AsyncIter
     app.dependency_overrides[get_job_queue] = override_get_job_queue
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
+
+
+@dataclass
+class QueryCounter:
+    statements: list[str] = field(default_factory=list)
+
+    @property
+    def selects(self) -> list[str]:
+        return [s for s in self.statements if s.lstrip().upper().startswith("SELECT")]
+
+    def reset(self) -> None:
+        self.statements.clear()
+
+
+@pytest.fixture
+async def query_counter(db_session: AsyncSession) -> AsyncIterator[QueryCounter]:
+    """Records every SQL statement sent on the test connection (used to catch N+1 queries)."""
+    counter = QueryCounter()
+    sync_conn = (await db_session.connection()).sync_connection
+    assert sync_conn is not None
+
+    def before_cursor_execute(
+        conn: Connection,
+        cursor: Any,
+        statement: str,
+        parameters: Any,
+        context: Any,
+        executemany: bool,
+    ) -> None:
+        counter.statements.append(statement)
+
+    event.listen(sync_conn, "before_cursor_execute", before_cursor_execute)
+    yield counter
+    event.remove(sync_conn, "before_cursor_execute", before_cursor_execute)

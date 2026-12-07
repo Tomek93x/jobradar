@@ -21,7 +21,7 @@ Jinja2 + HTMX · pytest · ruff · mypy · Docker Compose · docelowo k3s + Helm
 - [x] API ofert (CRUD): `GET/POST /offers`, `GET/PATCH/DELETE /offers/{id}`
 - [x] Seed ofert (`jobradar seed`)
 - [x] Embeddingi: dostawca Gemini lub offline `fake`, liczone w tle przez worker arq
-- [ ] Wyszukiwanie wektorowe: dopasowanie ofert do CV
+- [x] Wyszukiwanie wektorowe: `GET /cvs/{cv_id}/matches?limit=N` (top N ofert, cosine, HNSW)
 - [ ] Ocena dopasowania przez LLM
 - [ ] Frontend HTMX + konto demo
 - [ ] Wdrożenie: k3s + Helm na VPS
@@ -72,6 +72,17 @@ mypy src tests migrations
 - Wektory mają 1024 wymiary i są normalizowane (L2).
 - Worker arq (`embed_offers`, `embed_cvs`) uzupełnia brakujące wektory partiami.
   Utworzenie oferty albo zmiana jej treści przez API automatycznie zleca jej przeliczenie.
+
+## Dopasowanie ofert do CV
+`GET /cvs/{cv_id}/matches?limit=10` zwraca oferty posortowane malejąco po podobieństwie
+cosinusowym (`similarity` w zakresie -1..1) razem z danymi firmy. Endpoint wykonuje dokładnie
+dwa zapytania SQL niezależnie od `limit`:
+- stan embeddingu CV;
+- jedno zapytanie po oferty z dołączonymi firmami, z wektorem CV pobieranym w podzapytaniu
+  i obsługiwane przez indeks HNSW.
+
+Pilnuje tego test `test_matches_query_count_is_constant`.
+Jeśli wektor CV nie jest jeszcze policzony, endpoint zwraca `409` i zleca jego obliczenie.
 
 ## Model danych
 | Tabela | Opis |

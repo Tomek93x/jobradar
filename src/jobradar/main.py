@@ -7,6 +7,7 @@ from fastapi import FastAPI
 
 from jobradar import __version__
 from jobradar.api.health import router as health_router
+from jobradar.api.matches import router as matches_router
 from jobradar.api.offers import router as offers_router
 from jobradar.config import get_settings
 from jobradar.db.session import get_engine
@@ -29,6 +30,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(offers_router)
+    app.include_router(matches_router)
     return app
 
 
