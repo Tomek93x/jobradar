@@ -1,20 +1,28 @@
 # JobRadar
 
-Projekt portfolio: platforma, która **zbiera oferty pracy**, porównuje je z CV kandydata
-i pomaga w aplikowaniu.
+Projekt portfolio: aplikacja webowa, która **dopasowuje oferty pracy do CV** za pomocą
+embeddingów (PostgreSQL + pgvector) i **ocenia dopasowanie przez LLM**.
 
-## Cel
-- scrapowanie ofert pracy z wybranych serwisów,
-- embeddingi ofert i CV przechowywane w PostgreSQL z **pgvector** (wyszukiwanie semantyczne),
-- ocena dopasowania oferta ↔ CV przez LLM,
-- generowanie spersonalizowanych listów motywacyjnych.
+## Jak to działa
+1. Użytkownik wgrywa CV, a aplikacja tworzy jego embedding.
+2. pgvector wyszukuje oferty najbardziej podobne semantycznie do CV.
+3. LLM ocenia najlepsze dopasowania (wynik + uzasadnienie), a docelowo pomaga napisać list motywacyjny.
+
+Demo działa na **przygotowanej bazie ofert** (seed), bez scrapowania na żywo.
+Konto demo pozwala zalogować się **jednym kliknięciem**.
 
 ## Stack
 FastAPI (async) · SQLAlchemy 2.0 + Alembic · PostgreSQL + pgvector · Redis + arq ·
-pytest · ruff · mypy · Docker Compose (docelowo Helm + k3s).
+Jinja2 + HTMX · pytest · ruff · mypy · Docker Compose · docelowo k3s + Helm na VPS.
 
 ## Status
-Szkielet projektu: endpoint `GET /health`, konfiguracja, Docker Compose (api + postgres + redis).
+- [x] Szkielet projektu, `GET /health`, Docker Compose (api + postgres + redis)
+- [ ] Modele bazy danych + migracje Alembic
+- [ ] API ofert (CRUD)
+- [ ] Seed ofert, embeddingi, wyszukiwanie wektorowe
+- [ ] Ocena dopasowania przez LLM
+- [ ] Frontend HTMX + konto demo
+- [ ] Wdrożenie: k3s + Helm na VPS
 
 ## Uruchomienie lokalne
 
@@ -39,5 +47,5 @@ uvicorn jobradar.main:app --reload
 ```bash
 pytest
 ruff check . && ruff format --check .
-mypy src
+mypy src tests
 ```
