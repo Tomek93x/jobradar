@@ -1,0 +1,97 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jobradar.db.session import get_session
+from jobradar.models import JobOffer, WorkMode
+from jobradar.repositories import offers as repo
+from jobradar.schemas.offer import (
+    OfferCreate,
+    OfferPage,
+    OfferRead,
+    OfferUpdate,
+    check_salary_range,
+)
+
+router = APIRouter(prefix="/offers", tags=["offers"])
+
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
+
+
+async def _get_or_404(session: AsyncSession, offer_id: int) -> JobOffer:
+    offer = await repo.get_offer(session, offer_id)
+    if offer is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Offer not found")
+    return offer
+
+
+async def _ensure_source_url_free(
+    session: AsyncSession, source_url: str | None, exclude_offer_id: int | None = None
+) -> None:
+    if source_url is not None and await repo.source_url_taken(
+        session, source_url, exclude_offer_id=exclude_offer_id
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="An offer with this source_url already exists"
+        )
+
+
+@router.get("", response_model=OfferPage)
+async def list_offers(
+    session: SessionDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    company_id: int | None = None,
+    work_mode: WorkMode | None = None,
+) -> OfferPage:
+    items, total = await repo.list_offers(
+        session, limit=limit, offset=offset, company_id=company_id, work_mode=work_mode
+    )
+    return OfferPage(
+        items=[OfferRead.model_validate(o) for o in items], total=total, limit=limit, offset=offset
+    )
+
+
+@router.get("/{offer_id}", response_model=OfferRead)
+async def get_offer(offer_id: int, session: SessionDep) -> JobOffer:
+    return await _get_or_404(session, offer_id)
+
+
+@router.post("", response_model=OfferRead, status_code=status.HTTP_201_CREATED)
+async def create_offer(payload: OfferCreate, session: SessionDep) -> JobOffer:
+    if not await repo.company_exists(session, payload.company_id):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Company {payload.company_id} does not exist",
+        )
+    data = payload.model_dump(mode="json")
+    data["published_at"] = payload.published_at  # keep datetime, not its JSON string
+    await _ensure_source_url_free(session, data["source_url"])
+    return await repo.create_offer(session, data)
+
+
+@router.patch("/{offer_id}", response_model=OfferRead)
+async def update_offer(offer_id: int, payload: OfferUpdate, session: SessionDep) -> JobOffer:
+    offer = await _get_or_404(session, offer_id)
+    changes = payload.model_dump(mode="json", exclude_unset=True)
+    if "published_at" in changes:
+        changes["published_at"] = payload.published_at
+
+    try:
+        check_salary_range(
+            changes.get("salary_min", offer.salary_min),
+            changes.get("salary_max", offer.salary_max),
+        )
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+
+    await _ensure_source_url_free(session, changes.get("source_url"), exclude_offer_id=offer.id)
+    return await repo.update_offer(session, offer, changes)
+
+
+@router.delete("/{offer_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_offer(offer_id: int, session: SessionDep) -> Response:
+    offer = await _get_or_404(session, offer_id)
+    await repo.delete_offer(session, offer)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

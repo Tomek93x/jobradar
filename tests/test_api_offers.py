@@ -1,0 +1,234 @@
+from typing import Any
+
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from jobradar.models import Company
+from tests.factories import make_company
+
+
+def offer_payload(company: Company, **overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "company_id": company.id,
+        "title": "Senior Python Developer",
+        "description": "FastAPI, PostgreSQL, pgvector.",
+        "location": "Warszawa",
+        "work_mode": "hybrid",
+        "seniority": "senior",
+        "salary_min": 20000,
+        "salary_max": 28000,
+        "salary_currency": "PLN",
+        "source_url": "https://jobs.example/offers/1",
+        "published_at": "2026-12-01T10:00:00Z",
+    }
+    payload.update(overrides)
+    return payload
+
+
+async def create(client: AsyncClient, company: Company, **overrides: Any) -> dict[str, Any]:
+    response = await client.post("/offers", json=offer_payload(company, **overrides))
+    assert response.status_code == 201, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+# --- create ---
+
+
+async def test_create_offer(client: AsyncClient, db_session: AsyncSession) -> None:
+    company = await make_company(db_session)
+
+    body = await create(client, company)
+
+    assert body["id"] > 0
+    assert body["company"] == {"id": company.id, "name": "Acme", "website": "https://acme.example"}
+    assert body["title"] == "Senior Python Developer"
+    assert body["work_mode"] == "hybrid"
+    assert body["source_url"] == "https://jobs.example/offers/1"
+    assert body["published_at"].startswith("2026-12-01T10:00:00")
+    assert "embedding" not in body
+
+
+async def test_create_offer_minimal_payload(client: AsyncClient, db_session: AsyncSession) -> None:
+    company = await make_company(db_session)
+    payload = {"company_id": company.id, "title": "Dev", "description": "x", "work_mode": "remote"}
+
+    response = await client.post("/offers", json=payload)
+
+    assert response.status_code == 201
+    assert response.json()["salary_min"] is None
+
+
+async def test_create_offer_for_unknown_company_is_rejected(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    company = await make_company(db_session)
+    response = await client.post("/offers", json=offer_payload(company, company_id=999_999))
+    assert response.status_code == 422
+
+
+async def test_create_offer_validates_payload(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    company = await make_company(db_session)
+    invalid_overrides: list[dict[str, Any]] = [
+        {"salary_min": 30000, "salary_max": 10000},
+        {"salary_min": -1},
+        {"work_mode": "office"},
+        {"salary_currency": "pln"},
+        {"title": ""},
+        {"source_url": "not-a-url"},
+    ]
+    for overrides in invalid_overrides:
+        response = await client.post("/offers", json=offer_payload(company, **overrides))
+        assert response.status_code == 422, overrides
+
+
+async def test_create_offer_with_duplicate_source_url_conflicts(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    company = await make_company(db_session)
+    await create(client, company)
+
+    response = await client.post("/offers", json=offer_payload(company))
+
+    assert response.status_code == 409
+
+
+# --- read ---
+
+
+async def test_get_offer(client: AsyncClient, db_session: AsyncSession) -> None:
+    created = await create(client, await make_company(db_session))
+
+    response = await client.get(f"/offers/{created['id']}")
+
+    assert response.status_code == 200
+    assert response.json() == created
+
+
+async def test_get_missing_offer_returns_404(client: AsyncClient) -> None:
+    response = await client.get("/offers/999999")
+    assert response.status_code == 404
+
+
+async def test_list_offers_paginates_newest_first(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    company = await make_company(db_session)
+    for day in (1, 3, 2):
+        await create(
+            client,
+            company,
+            title=f"day {day}",
+            source_url=f"https://jobs.example/{day}",
+            published_at=f"2026-12-0{day}T00:00:00Z",
+        )
+
+    first = (await client.get("/offers", params={"limit": 2})).json()
+    second = (await client.get("/offers", params={"limit": 2, "offset": 2})).json()
+
+    assert first["total"] == 3
+    assert [o["title"] for o in first["items"]] == ["day 3", "day 2"]
+    assert [o["title"] for o in second["items"]] == ["day 1"]
+
+
+async def test_list_offers_filters(client: AsyncClient, db_session: AsyncSession) -> None:
+    acme = await make_company(db_session, "Acme")
+    globex = await make_company(db_session, "Globex")
+    await create(client, acme, source_url=None, work_mode="remote")
+    await create(client, acme, source_url=None, work_mode="onsite")
+    await create(client, globex, source_url=None, work_mode="remote")
+
+    by_company = (await client.get("/offers", params={"company_id": acme.id})).json()
+    by_mode = (await client.get("/offers", params={"work_mode": "remote"})).json()
+    both = (
+        await client.get("/offers", params={"company_id": acme.id, "work_mode": "remote"})
+    ).json()
+
+    assert by_company["total"] == 2
+    assert by_mode["total"] == 2
+    assert both["total"] == 1
+
+
+async def test_list_offers_rejects_invalid_limit(client: AsyncClient) -> None:
+    assert (await client.get("/offers", params={"limit": 0})).status_code == 422
+    assert (await client.get("/offers", params={"limit": 101})).status_code == 422
+
+
+# --- update ---
+
+
+async def test_patch_offer_changes_only_sent_fields(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    created = await create(client, await make_company(db_session))
+
+    response = await client.patch(
+        f"/offers/{created['id']}", json={"title": "Lead Python Developer", "location": None}
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["title"] == "Lead Python Developer"
+    assert body["location"] is None
+    assert body["description"] == created["description"]
+    assert body["salary_max"] == created["salary_max"]
+
+
+async def test_patch_offer_checks_salary_against_stored_values(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    created = await create(client, await make_company(db_session))  # 20000-28000
+
+    response = await client.patch(f"/offers/{created['id']}", json={"salary_min": 30000})
+
+    assert response.status_code == 422
+
+
+async def test_patch_offer_rejects_null_for_required_field(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    created = await create(client, await make_company(db_session))
+    response = await client.patch(f"/offers/{created['id']}", json={"title": None})
+    assert response.status_code == 422
+
+
+async def test_patch_offer_source_url_conflict(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    company = await make_company(db_session)
+    await create(client, company, source_url="https://jobs.example/a")
+    other = await create(client, company, source_url="https://jobs.example/b")
+
+    conflict = await client.patch(
+        f"/offers/{other['id']}", json={"source_url": "https://jobs.example/a"}
+    )
+    same = await client.patch(
+        f"/offers/{other['id']}", json={"source_url": "https://jobs.example/b"}
+    )
+
+    assert conflict.status_code == 409
+    assert same.status_code == 200
+
+
+async def test_patch_missing_offer_returns_404(client: AsyncClient) -> None:
+    response = await client.patch("/offers/999999", json={"title": "x"})
+    assert response.status_code == 404
+
+
+# --- delete ---
+
+
+async def test_delete_offer(client: AsyncClient, db_session: AsyncSession) -> None:
+    created = await create(client, await make_company(db_session))
+
+    response = await client.delete(f"/offers/{created['id']}")
+
+    assert response.status_code == 204
+    assert (await client.get(f"/offers/{created['id']}")).status_code == 404
+
+
+async def test_delete_missing_offer_returns_404(client: AsyncClient) -> None:
+    response = await client.delete("/offers/999999")
+    assert response.status_code == 404

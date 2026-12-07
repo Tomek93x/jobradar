@@ -18,7 +18,7 @@ Jinja2 + HTMX · pytest · ruff · mypy · Docker Compose · docelowo k3s + Helm
 ## Status
 - [x] Szkielet projektu, `GET /health`, Docker Compose (api + postgres + redis)
 - [x] Modele bazy danych + migracje Alembic
-- [ ] API ofert (CRUD)
+- [x] API ofert (CRUD): `GET/POST /offers`, `GET/PATCH/DELETE /offers/{id}`
 - [ ] Seed ofert, embeddingi, wyszukiwanie wektorowe
 - [ ] Ocena dopasowania przez LLM
 - [ ] Frontend HTMX + konto demo
