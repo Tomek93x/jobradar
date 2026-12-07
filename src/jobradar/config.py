@@ -9,8 +9,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="JOBRADAR_", env_file=".env", extra="ignore")
 
     app_name: str = "JobRadar"
-    database_url: str = "postgresql+asyncpg://jobradar:jobradar@localhost:5432/jobradar"
-    redis_url: str = "redis://localhost:6379/0"
+    database_url: str = "postgresql+asyncpg://jobradar:jobradar@localhost:5433/jobradar"
+    redis_url: str = "redis://localhost:6380/0"
 
 
 @lru_cache
