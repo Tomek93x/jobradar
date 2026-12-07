@@ -10,11 +10,14 @@
   {% if current_user %}
     <a role="button" href="{{ url_for('dashboard') }}">Przejdź do dopasowań</a>
   {% else %}
-    <form method="post" action="{{ url_for('demo_login') }}" class="inline-form">
-      <button type="submit" class="cta">Wypróbuj demo</button>
-    </form>
-    <p><small>Jedno kliknięcie, bez rejestracji i haseł. Zalogujesz się jako użytkowniczka demo
-      z przykładowym CV backend developerki.</small></p>
+    <div class="cta-row">
+      <form method="post" action="{{ url_for('demo_login') }}" class="inline-form">
+        <button type="submit" class="cta">Wypróbuj demo</button>
+      </form>
+      <a role="button" class="cta secondary outline" href="{{ url_for('new_cv') }}">Sprawdź własne CV</a>
+    </div>
+    <p><small>Bez rejestracji i haseł. Demo loguje jednym kliknięciem jako użytkowniczka
+      z przykładowym CV backend developerki. Własne CV (tekst lub PDF) usuwamy po 24 godzinach.</small></p>
   {% endif %}
 </section>
 

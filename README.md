@@ -94,6 +94,18 @@ mypy src tests migrations
 - Worker arq (`embed_offers`, `embed_cvs`) uzupełnia brakujące wektory partiami.
   Utworzenie oferty albo zmiana jej treści przez API automatycznie zleca jej przeliczenie.
 
+## Własne CV (gość)
+„Sprawdź własne CV” (`/cv/new`) przyjmuje wklejony tekst albo PDF z warstwą tekstową.
+Tekst z PDF wyciąga `pypdf`. Limity: 2 MB, 10 stron, od 200 do 15 000 znaków.
+
+- **Konto gościa:** odwiedzający dostaje tymczasowe konto (`users.expires_at`), a sesja loguje
+  się na nie. Dzięki temu sprawdzanie właściciela, dopasowania, worker embeddingów i „Oceń AI”
+  działają tak samo jak dla CV demo. Kolejne wgranie zastępuje CV i usuwa jego oceny.
+- **Limity na IP:** gość ma limit ocen AI na adres IP, tak jak demo. Wgrania CV też są
+  limitowane na IP (`JOBRADAR_GUEST_CV_DAILY_LIMIT_PER_IP`, domyślnie 5 na dobę), bo każde
+  kosztuje embedding w Gemini. Zużycie limitu zostaje po usunięciu CV (`ON DELETE SET NULL`),
+  więc usunięcie i ponowne wgranie nie odnawia limitu.
+
 ## Autoryzacja
 - **Logowanie:** przycisk „Wypróbuj demo” loguje jednym kliknięciem na konto demo. Sesja jest
   w podpisanym ciasteczku (HttpOnly, SameSite=Lax, opcjonalnie Secure), bez haseł.

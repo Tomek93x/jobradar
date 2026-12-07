@@ -33,7 +33,9 @@ async def sessions(migrated_database: str) -> AsyncIterator[Sessions]:
     engine = create_async_engine(migrated_database, poolclass=NullPool)
     yield async_sessionmaker(engine, expire_on_commit=False)
     async with engine.begin() as conn:
-        # Cascades remove CVs and usage rows; offers reference companies with RESTRICT.
+        # Usage rows outlive their user (SET NULL); CVs cascade with users; offers reference
+        # companies with RESTRICT.
+        await conn.execute(delete(LlmUsage))
         await conn.execute(delete(JobOffer))
         await conn.execute(delete(Company))
         await conn.execute(delete(User))

@@ -1,6 +1,7 @@
-"""Session-based login (demo accounts, no passwords) and authorization dependencies."""
+"""Session-based login (demo and guest accounts, no passwords) and authorization."""
 
 import secrets
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
@@ -36,6 +37,8 @@ async def get_optional_user(
     if not isinstance(user_id, int):
         return None
     user = await session.get(User, user_id)
+    if user is not None and user.expires_at is not None and user.expires_at <= datetime.now(UTC):
+        user = None  # expired guest, about to be purged
     if user is None:  # user deleted since login
         log_out(request)
     return user

@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, String
+from sqlalchemy import Boolean, DateTime, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from jobradar.db.base import Base, TimestampMixin
@@ -16,6 +17,13 @@ class User(TimestampMixin, Base):
     email: Mapped[str] = mapped_column(String(320), unique=True)
     full_name: Mapped[str] = mapped_column(String(200))
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Set only for guests (anonymous visitors who uploaded their own CV): the account and all
+    # its data are deleted after this moment (GDPR: we keep guest CVs for 24 h at most).
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
+    @property
+    def is_guest(self) -> bool:
+        return self.expires_at is not None
 
     cvs: Mapped[list["CV"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True

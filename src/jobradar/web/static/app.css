@@ -31,6 +31,14 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
 .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.8rem;
   color: var(--jr-accent); font-weight: 600; margin-bottom: 0.5rem; }
 .cta { font-size: 1.1rem; padding: 0.8rem 1.6rem; width: auto; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 0.5rem; }
+.cta-row .inline-form { display: contents; }
+.cta-row .cta { margin: 0; }
+.cv-actions { margin-top: -0.5rem; font-size: 0.95rem; }
+.privacy-notice { font-size: 0.9rem; padding: 1rem 1.25rem; margin-bottom: 1rem; border-radius: 0.5rem;
+  background: var(--pico-card-sectioning-background-color); border-left: 4px solid var(--jr-accent); }
+.privacy-notice ul { margin-bottom: 0; }
+.privacy-notice p { margin-bottom: 0.5rem; }
 .steps article h3 { font-size: 1.1rem; }
 .step { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%;
   background: var(--jr-accent); color: #fff; font-size: 0.95rem; margin-right: 0.35rem; }
@@ -96,6 +104,6 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
   .offer-card { padding: 0.85rem; }
   .assessment-score { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
   .assessment-score .score-value { font-size: 2rem; }
-  .cta { width: 100%; }
+  .cta, .cta-row > a { width: 100%; text-align: center; }
   body > header nav ul:last-child li { padding-inline: 0.35rem; }
 }

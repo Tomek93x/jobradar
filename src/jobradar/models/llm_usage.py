@@ -16,9 +16,13 @@ class LlmUsage(Base):
     __table_args__ = (Index("ix_llm_usage_quota_key_created_at", "quota_key", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # SET NULL: deleting a guest (and its CV) must not give its IP a fresh quota.
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
     # Who the call is charged to: "user:<id>" for regular accounts, "ip:<address>" for the
-    # shared demo account (otherwise one visitor could exhaust the demo for everyone).
+    # shared demo account and guests (otherwise one visitor could exhaust the demo for
+    # everyone); "cv-upload:ip:<address>" counts guest CV uploads (each costs an embedding).
     quota_key: Mapped[str] = mapped_column(String(100))
     model: Mapped[str] = mapped_column(String(100))
     input_tokens: Mapped[int | None] = mapped_column(Integer)

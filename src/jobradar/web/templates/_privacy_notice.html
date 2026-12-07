@@ -1,0 +1,11 @@
+{# Short GDPR notice for guest CVs: expects limits.ttl_hours or ttl_hours. #}
+{% set hours = limits.ttl_hours if limits is defined else ttl_hours %}
+<aside class="privacy-notice">
+  <p><strong>Co dzieje się z Twoim CV</strong></p>
+  <ul>
+    <li>Tekst CV trafia do Google Gemini, który liczy embedding i (na Twoje żądanie) ocenę
+      dopasowania. Nie wpisuj danych, których nie chcesz udostępniać, np. telefonu czy adresu.</li>
+    <li>CV, dopasowania i oceny przechowujemy najwyżej {{ hours }} godzin.</li>
+    <li>Nie zakładamy konta: CV jest powiązane tylko z ciasteczkiem sesji w tej przeglądarce.</li>
+  </ul>
+</aside>

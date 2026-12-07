@@ -35,6 +35,11 @@ class Settings(BaseSettings):
     llm_daily_limit_per_ip: int = 20
     llm_max_concurrency: int = 4
 
+    # Guests (visitors who upload their own CV): data is deleted after this many hours,
+    # and one IP may upload this many CVs per rolling 24 hours (each costs an embedding call).
+    guest_cv_ttl_hours: int = 24
+    guest_cv_daily_limit_per_ip: int = 5
+
     # Signs the session cookie. If unset, a random key is generated at startup
     # (sessions then do not survive a restart). Set it in production.
     session_secret: SecretStr | None = None

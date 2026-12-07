@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Sprawdź własne CV · JobRadar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Sprawdź własne CV</h1>
+</div>
+
+{% if current_user and current_user.is_guest %}
+  <p class="muted">Nowe CV zastąpi poprzednie, a jego dotychczasowe oceny zostaną usunięte.</p>
+{% endif %}
+
+{% if error %}
+  <article class="notice-error" role="alert"><p>{{ error }}</p></article>
+{% endif %}
+
+<form method="post" action="{{ url_for('upload_cv') }}" enctype="multipart/form-data">
+  <label for="cv-file">Plik PDF
+    <input type="file" id="cv-file" name="file" accept="application/pdf,.pdf"
+           aria-describedby="cv-file-help">
+    <small id="cv-file-help">Do {{ limits.max_mb }} MB i {{ limits.max_pages }} stron, z warstwą
+      tekstową (skany nie zadziałają).</small>
+  </label>
+
+  <label for="cv-text">…albo wklej tekst CV
+    <textarea id="cv-text" name="text" rows="10" maxlength="{{ limits.max_chars }}"
+              placeholder="Doświadczenie, technologie, oczekiwania (np. praca zdalna)…"
+              aria-describedby="cv-text-help">{{ text }}</textarea>
+    <small id="cv-text-help">Od {{ limits.min_chars }} do {{ limits.max_chars }} znaków. Jeśli
+      wybierzesz plik, liczy się plik.</small>
+  </label>
+
+  {% include "_privacy_notice.html" %}
+
+  <label>
+    <input type="checkbox" name="consent" value="true" required>
+    Rozumiem, że tekst CV zostanie przetworzony przez Google Gemini.
+  </label>
+
+  <button type="submit" class="cta">Dopasuj oferty</button>
+</form>
+{% endblock %}

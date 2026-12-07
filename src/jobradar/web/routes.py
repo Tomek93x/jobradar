@@ -1,8 +1,9 @@
 """Server-rendered pages (Jinja2 + HTMX)."""
 
+import asyncio
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,6 +18,15 @@ from jobradar.auth import (
     log_out,
 )
 from jobradar.config import Settings, get_settings
+from jobradar.cv_input import (
+    MAX_CV_CHARS,
+    MAX_PDF_BYTES,
+    MAX_PDF_PAGES,
+    MIN_CV_CHARS,
+    CvInputError,
+    extract_pdf_text,
+    normalize_cv_text,
+)
 from jobradar.db.session import get_session
 from jobradar.llm import MatchScorer
 from jobradar.matching_scale import match_level, match_percent
@@ -34,6 +44,7 @@ from jobradar.services.assessment import (
     release_reservation,
     reserve_quota,
 )
+from jobradar.services.guests import save_guest_cv
 from jobradar.web.templating import templates
 
 MATCH_LIST_SIZE = 20
@@ -263,3 +274,99 @@ async def poll_assessment(
         "Nie wliczyliśmy tej próby do limitu."
     )
     return fragment(request, "_assessment_error.html", message=message, **ids)
+
+
+# --- own CV (guest accounts) ---
+
+
+def cv_form(
+    request: Request,
+    user: User | None,
+    settings: Settings,
+    *,
+    text: str = "",
+    error: str | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    response = render(
+        request,
+        "cv_new.html",
+        user,
+        text=text,
+        error=error,
+        limits={
+            "min_chars": MIN_CV_CHARS,
+            "max_chars": MAX_CV_CHARS,
+            "max_mb": MAX_PDF_BYTES // (1024 * 1024),
+            "max_pages": MAX_PDF_PAGES,
+            "ttl_hours": settings.guest_cv_ttl_hours,
+        },
+    )
+    response.status_code = status_code
+    return response
+
+
+@router.get("/cv/new", name="new_cv", response_class=HTMLResponse)
+async def new_cv(request: Request, user: OptionalUserDep, settings: SettingsDep) -> HTMLResponse:
+    return cv_form(request, user, settings)
+
+
+@router.post("/cv", name="upload_cv", response_model=None)
+async def upload_cv(
+    request: Request,
+    user: OptionalUserDep,
+    session: SessionDep,
+    settings: SettingsDep,
+    queue: QueueDep,
+    text: Annotated[str, Form(max_length=MAX_CV_CHARS * 2)] = "",
+    file: Annotated[UploadFile | None, File()] = None,
+    consent: Annotated[bool, Form()] = False,
+) -> Response:
+    """Paste or upload (PDF) a CV: the visitor becomes a guest who owns it for 24 h."""
+    if not consent:
+        return cv_form(
+            request,
+            user,
+            settings,
+            text=text,
+            error="Zaznacz zgodę na przetworzenie CV przez Google Gemini.",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+    try:
+        if file is not None and file.filename:
+            data = await file.read(MAX_PDF_BYTES + 1)
+            content = await asyncio.to_thread(extract_pdf_text, data)
+        elif text.strip():
+            content = normalize_cv_text(text)
+        else:
+            raise CvInputError("Wklej tekst CV albo wybierz plik PDF.")
+    except CvInputError as exc:
+        return cv_form(
+            request,
+            user,
+            settings,
+            text=text,
+            error=str(exc),
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        )
+
+    try:
+        cv = await save_guest_cv(
+            session, user, content, client_ip=client_ip(request), settings=settings
+        )
+    except QuotaExceededError as exc:
+        if user is not None:
+            await session.refresh(user)  # the rollback in reserve_quota expired it
+        return cv_form(
+            request,
+            user,
+            settings,
+            text=text,
+            error=f"Z Twojego adresu wgrano już {exc.quota.limit} CV w ciągu doby. "
+            "Spróbuj ponownie jutro.",
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+    if user is None or user.id != cv.user_id:
+        log_in(request, cv.user)
+    await queue.enqueue(EMBED_CVS, [cv.id])
+    return RedirectResponse(request.url_for("cv_matches", cv_id=cv.id), status.HTTP_303_SEE_OTHER)

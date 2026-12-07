@@ -28,15 +28,16 @@ QUOTA_WINDOW = timedelta(hours=24)
 class QuotaSubject:
     """Who LLM calls are charged to."""
 
-    key: str  # "user:<id>" or "ip:<address>"
-    user_id: int
+    key: str  # "user:<id>", "ip:<address>" or "cv-upload:ip:<address>"
+    user_id: int | None
     limit: int
 
 
 def quota_subject_for(user: User, client_ip: str, settings: Settings) -> QuotaSubject:
-    """Regular users have their own quota. The demo account is shared by every visitor, so
-    its calls are charged to the client IP: one visitor cannot exhaust the demo for others."""
-    if user.is_demo:
+    """Regular users have their own quota. The demo account is shared by every visitor and
+    guest accounts are free to create, so their calls are charged to the client IP: one visitor
+    cannot exhaust the demo for others, nor get a new quota by uploading another CV."""
+    if user.is_demo or user.is_guest:
         return QuotaSubject(f"ip:{client_ip}", user.id, settings.llm_daily_limit_per_ip)
     return QuotaSubject(f"user:{user.id}", user.id, settings.llm_daily_limit_per_user)
 

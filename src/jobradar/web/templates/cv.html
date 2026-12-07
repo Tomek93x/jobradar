@@ -11,6 +11,9 @@
   <div class="cv-content">{{ cv.content }}</div>
   {% if current_user.is_demo %}<p><small class="muted">Konto demo jest tylko do odczytu.</small></p>{% endif %}
 </details>
+<p class="cv-actions">
+  <a href="{{ url_for('new_cv') }}">{% if current_user.is_guest %}Wgraj inne CV{% else %}Sprawdź własne CV zamiast CV demo{% endif %}</a>
+</p>
 
 {% if matches is none %}
   <article hx-get="{{ url_for('cv_matches', cv_id=cv.id) }}" hx-trigger="every 3s"
