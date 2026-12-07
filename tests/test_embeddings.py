@@ -99,11 +99,8 @@ async def test_gemini_sends_expected_request() -> None:
             {
                 "model": "models/gemini-embedding-001",
                 "content": {"parts": [{"text": "CV text"}]},
-                "embedContentConfig": {
-                    "taskType": "SEMANTIC_SIMILARITY",
-                    "outputDimensionality": 4,
-                    "autoTruncate": True,
-                },
+                "taskType": "SEMANTIC_SIMILARITY",
+                "outputDimensionality": 4,
             }
         ]
     }

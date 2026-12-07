@@ -46,11 +46,11 @@ class GeminiEmbeddingProvider:
                 {
                     "model": f"models/{self._model}",
                     "content": {"parts": [{"text": text}]},
-                    "embedContentConfig": {
-                        "taskType": self._task_type,
-                        "outputDimensionality": self._dimensions,
-                        "autoTruncate": True,
-                    },
+                    # Top-level fields: verified live (Dec 2026) that the API honours these,
+                    # while the same fields nested in "embedContentConfig" are silently
+                    # ignored (3072-d vectors come back).
+                    "taskType": self._task_type,
+                    "outputDimensionality": self._dimensions,
                 }
                 for text in texts
             ]
