@@ -4,17 +4,48 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jobradar.auth import first_demo_user, get_optional_user, log_in, log_out
+from jobradar.api.matches import get_match_scorer
+from jobradar.auth import first_demo_user, get_optional_user, get_owned_cv, log_in, log_out
+from jobradar.config import Settings, get_settings
 from jobradar.db.session import get_session
-from jobradar.models import User
+from jobradar.llm import MatchScorer
+from jobradar.matching_scale import match_level, match_percent
+from jobradar.models import CV, User
+from jobradar.queue import EMBED_CVS, JobQueue, get_job_queue
+from jobradar.repositories import offers as offers_repo
+from jobradar.repositories.matching import similarity_for_offer, top_offers_for_cv
+from jobradar.services.assessment import current_assessments
 from jobradar.web.templating import templates
+
+MATCH_LIST_SIZE = 20
 
 router = APIRouter(include_in_schema=False)
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 OptionalUserDep = Annotated[User | None, Depends(get_optional_user)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+ScorerDep = Annotated[MatchScorer, Depends(get_match_scorer)]
+QueueDep = Annotated[JobQueue, Depends(get_job_queue)]
+
+
+class LoginRequiredError(Exception):
+    """Raised by page handlers; turned into a redirect to the landing page."""
+
+
+def page_user(user: User | None) -> User:
+    if user is None:
+        raise LoginRequiredError
+    return user
+
+
+def scale(similarity: float, settings: Settings) -> dict[str, Any]:
+    percent = match_percent(
+        similarity, settings.similarity_scale_low, settings.similarity_scale_high
+    )
+    return {"percent": percent, "level": match_level(percent)}
 
 
 def render(request: Request, name: str, user: User | None, **context: Any) -> HTMLResponse:
@@ -45,7 +76,71 @@ async def logout(request: Request) -> RedirectResponse:
 
 
 @router.get("/app", name="dashboard", response_model=None)
-async def dashboard(request: Request, user: OptionalUserDep) -> Response:
-    if user is None:
-        return RedirectResponse(request.url_for("landing"), status.HTTP_303_SEE_OTHER)
-    return render(request, "dashboard.html", user)
+async def dashboard(request: Request, user: OptionalUserDep, session: SessionDep) -> Response:
+    current = page_user(user)
+    first_cv = await session.scalar(
+        select(CV.id).where(CV.user_id == current.id).order_by(CV.id).limit(1)
+    )
+    if first_cv is not None:
+        return RedirectResponse(
+            request.url_for("cv_matches", cv_id=first_cv), status.HTTP_303_SEE_OTHER
+        )
+    return render(request, "dashboard.html", current)
+
+
+@router.get("/app/cvs/{cv_id}", name="cv_matches", response_class=HTMLResponse)
+async def cv_matches(
+    request: Request,
+    cv_id: int,
+    user: OptionalUserDep,
+    session: SessionDep,
+    settings: SettingsDep,
+    scorer: ScorerDep,
+    queue: QueueDep,
+) -> HTMLResponse:
+    current = page_user(user)
+    cv = await get_owned_cv(session, current, cv_id)
+    if cv.embedding is None:
+        await queue.enqueue(EMBED_CVS, [cv.id])
+        return render(request, "cv.html", current, cv=cv, matches=None)
+
+    rows = await top_offers_for_cv(session, cv.id, MATCH_LIST_SIZE)
+    assessments = await current_assessments(session, scorer.model, cv, [o for o, _ in rows])
+    matches = [
+        {
+            "offer": offer,
+            "similarity": similarity,
+            "assessment": assessments.get(offer.id),
+            **scale(similarity, settings),
+        }
+        for offer, similarity in rows
+    ]
+    return render(request, "cv.html", current, cv=cv, matches=matches)
+
+
+@router.get("/app/cvs/{cv_id}/offers/{offer_id}", name="offer_detail", response_class=HTMLResponse)
+async def offer_detail(
+    request: Request,
+    cv_id: int,
+    offer_id: int,
+    user: OptionalUserDep,
+    session: SessionDep,
+    settings: SettingsDep,
+    scorer: ScorerDep,
+) -> HTMLResponse:
+    current = page_user(user)
+    cv = await get_owned_cv(session, current, cv_id)
+    offer = await offers_repo.get_offer(session, offer_id)
+    if offer is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Offer not found")
+    similarity = await similarity_for_offer(session, cv.id, offer.id)
+    assessment = (await current_assessments(session, scorer.model, cv, [offer])).get(offer.id)
+    return render(
+        request,
+        "offer.html",
+        current,
+        cv=cv,
+        offer=offer,
+        match=scale(similarity, settings) if similarity is not None else None,
+        assessment=assessment,
+    )

@@ -1,0 +1,5 @@
+{# Match score badge: expects `m` with percent and level. #}
+<div class="score" aria-label="Dopasowanie {{ m.percent }} procent, {{ m.level.label }}">
+  <span class="score-value level-{{ m.level.key }}">{{ m.percent }}%</span>
+  <span class="score-label">{{ m.level.label }}</span>
+</div>

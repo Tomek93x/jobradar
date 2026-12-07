@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ offer.title }} · JobRadar{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('cv_matches', cv_id=cv.id) }}">← Wróć do dopasowań</a>
+
+<article>
+  <header>
+    <div class="page-head">
+      <div>
+        <h1>{{ offer.title }}</h1>
+        <p class="meta"><span>{{ offer.company.name }}</span>
+          {% if offer.published_at %}<span>opublikowano {{ offer.published_at.strftime("%d.%m.%Y") }}</span>{% endif %}</p>
+      </div>
+      {% if match %}{% with m = match %}{% include "_score.html" %}{% endwith %}{% endif %}
+    </div>
+  </header>
+
+  <ul class="offer-facts">
+    {% if offer.location %}<li>📍 {{ offer.location }}</li>{% endif %}
+    <li>🏠 {{ work_mode_label(offer.work_mode.value) }}</li>
+    {% if offer.seniority %}<li>🎯 {{ offer.seniority }}</li>{% endif %}
+    {% set salary = format_salary(offer.salary_min, offer.salary_max, offer.salary_currency) %}
+    {% if salary %}<li>💰 {{ salary }}</li>{% endif %}
+  </ul>
+
+  <h2>Opis</h2>
+  <p class="offer-description">{{ offer.description }}</p>
+</article>
+
+<section id="assessment-section">
+  <h2>Ocena AI</h2>
+  {% block assessment %}
+    {% if assessment %}
+      {% include "_assessment.html" %}
+    {% else %}
+      <p class="muted">Ocena AI będzie dostępna w kolejnym kroku.</p>
+    {% endif %}
+  {% endblock %}
+</section>
+{% endblock %}

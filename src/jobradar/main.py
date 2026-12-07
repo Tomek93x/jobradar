@@ -5,7 +5,8 @@ from contextlib import asynccontextmanager
 
 from arq import create_pool
 from arq.connections import RedisSettings
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -17,6 +18,7 @@ from jobradar.config import Settings, get_settings
 from jobradar.db.session import get_engine
 from jobradar.llm import create_match_scorer
 from jobradar.queue import ArqJobQueue
+from jobradar.web.routes import LoginRequiredError
 from jobradar.web.routes import router as web_router
 from jobradar.web.templating import STATIC_DIR
 
@@ -60,6 +62,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+    async def redirect_to_landing(request: Request, exc: Exception) -> Response:
+        return RedirectResponse(request.url_for("landing"), status_code=303)
+
+    app.add_exception_handler(LoginRequiredError, redirect_to_landing)
     app.include_router(web_router)
     app.include_router(health_router)
     app.include_router(offers_router)

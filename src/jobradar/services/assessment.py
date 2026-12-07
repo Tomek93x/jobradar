@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -164,3 +165,36 @@ async def assess_top_matches(
         key=lambda m: (m.match is None, -(m.match.llm_score or 0) if m.match else 0, -m.similarity),
     )
     return ordered, quota
+
+
+def input_hash_for(model: str, cv: CV, offer: JobOffer) -> str:
+    """Cache key of a CV-offer pair for the given model (offer.company must be loaded)."""
+    return assessment_input_hash(model, cv_embedding_text(cv), offer_embedding_text(offer))
+
+
+def is_current(match: MatchResult | None, input_hash: str) -> bool:
+    """True if `match` holds an assessment computed from exactly these inputs."""
+    return match is not None and match.llm_score is not None and match.llm_input_hash == input_hash
+
+
+async def current_assessments(
+    session: AsyncSession, model: str, cv: CV, offers: Sequence[JobOffer]
+) -> dict[int, MatchResult]:
+    """Up-to-date stored assessments for the CV and offers, by offer id (one query)."""
+    if not offers:
+        return {}
+    rows = (
+        await session.execute(
+            select(MatchResult).where(
+                MatchResult.cv_id == cv.id,
+                MatchResult.offer_id.in_([o.id for o in offers]),
+                MatchResult.llm_score.is_not(None),
+            )
+        )
+    ).scalars()
+    by_offer = {m.offer_id: m for m in rows}
+    return {
+        o.id: by_offer[o.id]
+        for o in offers
+        if o.id in by_offer and is_current(by_offer[o.id], input_hash_for(model, cv, o))
+    }

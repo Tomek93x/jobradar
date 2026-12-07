@@ -37,7 +37,7 @@ async def test_demo_login_sets_session_and_redirects(
     set_cookie = response.headers["set-cookie"].lower()
     assert "httponly" in set_cookie and "samesite=lax" in set_cookie
 
-    dashboard = await client.get("/app")
+    dashboard = await client.get("/app", follow_redirects=True)
     assert dashboard.status_code == 200
     assert "Demo User" in dashboard.text
     assert "Wyloguj" in dashboard.text

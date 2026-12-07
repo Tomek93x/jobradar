@@ -43,3 +43,13 @@ async def top_offers_for_cv(
     )
     rows = (await session.execute(query)).all()
     return [(offer, float(similarity)) for offer, similarity in rows]
+
+
+async def similarity_for_offer(session: AsyncSession, cv_id: int, offer_id: int) -> float | None:
+    """Cosine similarity of one CV-offer pair; None if either vector is missing."""
+    cv_vector = select(CV.embedding).where(CV.id == cv_id).scalar_subquery()
+    query = select(1 - JobOffer.embedding.cosine_distance(cv_vector)).where(
+        JobOffer.id == offer_id, JobOffer.embedding.is_not(None)
+    )
+    value = (await session.execute(query)).scalar_one_or_none()
+    return None if value is None else float(value)

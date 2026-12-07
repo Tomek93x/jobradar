@@ -1,0 +1,25 @@
+{# Finished AI assessment: expects `assessment` (MatchResult with llm_* fields). #}
+{% set pct = assessment.llm_score %}
+{% set key = "high" if pct >= 80 else ("good" if pct >= 65 else ("mid" if pct >= 45 else "low")) %}
+<article class="assessment" id="assessment">
+  <div class="assessment-score">
+    <span class="score-value level-{{ key }}">{{ pct }}<small>/100</small></span>
+    <p>{{ assessment.llm_rationale }}</p>
+  </div>
+  <div class="grid">
+    <div>
+      <h3>Mocne strony</h3>
+      {% if assessment.llm_strengths %}
+        <ul class="points strengths">{% for p in assessment.llm_strengths %}<li>{{ p }}</li>{% endfor %}</ul>
+      {% else %}<p class="muted">Brak wyraźnych mocnych stron.</p>{% endif %}
+    </div>
+    <div>
+      <h3>Braki w CV</h3>
+      {% if assessment.llm_gaps %}
+        <ul class="points gaps">{% for p in assessment.llm_gaps %}<li>{{ p }}</li>{% endfor %}</ul>
+      {% else %}<p class="muted">Nie znaleziono istotnych braków.</p>{% endif %}
+    </div>
+  </div>
+  <footer><small class="muted">Model: {{ assessment.llm_model }} ·
+    {{ assessment.scored_at.strftime("%d.%m.%Y %H:%M") }} UTC · ocena AI może się mylić</small></footer>
+</article>
