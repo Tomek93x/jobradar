@@ -1,0 +1,39 @@
+[
+ {
+  "table": "A",
+  "no": "238/A/NBP/2026",
+  "effectiveDate": "2026-12-08",
+  "rates": [
+   {
+    "currency": "dolar amerykański",
+    "code": "USD",
+    "mid": 4.0913
+   },
+   {
+    "currency": "euro",
+    "code": "EUR",
+    "mid": 4.4382
+   },
+   {
+    "currency": "frank szwajcarski",
+    "code": "CHF",
+    "mid": 4.7815
+   },
+   {
+    "currency": "funt szterling",
+    "code": "GBP",
+    "mid": 5.3146
+   },
+   {
+    "currency": "jen (Japonia)",
+    "code": "JPY",
+    "mid": 0.025478
+   },
+   {
+    "currency": "korona czeska",
+    "code": "CZK",
+    "mid": 0.1815
+   }
+  ]
+ }
+]

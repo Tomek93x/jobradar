@@ -2,6 +2,7 @@
 
 from jobradar.models.company import Company
 from jobradar.models.cv import CV
+from jobradar.models.exchange_rate import ExchangeRate
 from jobradar.models.fetch_run import FetchRun
 from jobradar.models.llm_usage import LlmUsage
 from jobradar.models.match import MatchResult
@@ -15,6 +16,7 @@ __all__ = [
     "EMBEDDING_DIM",
     "PUBLIC_SOURCES",
     "Company",
+    "ExchangeRate",
     "FetchRun",
     "JobOffer",
     "LlmUsage",

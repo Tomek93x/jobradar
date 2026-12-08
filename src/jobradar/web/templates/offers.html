@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-head">
   <h1>Wszystkie oferty</h1>
-  <small class="muted">{{ total }} {{ "oferta" if total == 1 else "ofert" }} · od najnowszych</small>
+  <small class="muted">{{ total }} {{ "oferta" if total == 1 else "ofert" }} · {{ "najwyższe widełki" if selected.sort == "salary" else "od najnowszych" }}</small>
 </div>
 
 <form method="get" action="{{ url_for('all_offers') }}" class="offer-filters">
@@ -38,7 +38,7 @@
       {% endfor %}
     </select>
   </label>
-  <label>Widełki od (mies.)
+  <label>Widełki od (PLN/mies.)
     <input type="number" name="salary_from" min="0" step="1000" value="{{ selected.salary_from }}" placeholder="np. 20000">
   </label>
   <label>Dodane
@@ -47,6 +47,12 @@
       {% for key, (label, _) in added_choices.items() %}
         <option value="{{ key }}" {% if selected.added == key %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
+    </select>
+  </label>
+  <label>Sortuj
+    <select name="sort">
+      <option value="newest" {% if selected.sort == "newest" %}selected{% endif %}>od najnowszych</option>
+      <option value="salary" {% if selected.sort == "salary" %}selected{% endif %}>najwyższe widełki (PLN)</option>
     </select>
   </label>
   <div class="filter-actions">
@@ -70,7 +76,9 @@
         <td><strong>{{ offer.title }}</strong><br>
           <small>{{ offer.company.name }}{% if offer.location %} · {{ offer.location }}{% endif %}</small></td>
         <td><small>{{ work_mode_label(offer.work_mode.value) }}{% if offer.seniority %}<br>{{ offer.seniority }}{% endif %}</small></td>
-        <td><small>{{ format_salary(offer.salary_min, offer.salary_max, offer.salary_currency) or "–" }}</small></td>
+        <td><small>{{ format_salary(offer.salary_min, offer.salary_max, offer.salary_currency) or "–" }}
+          {% set pln = format_salary_pln(offer.salary_min, offer.salary_max, offer.salary_currency, rates) %}
+          {% if pln %}<br><span class="muted" title="kurs średni NBP">{{ pln }}</span>{% endif %}</small></td>
         <td>{% for t in offer.technologies[:6] %}<span class="tech-tag">{{ t }}</span>{% endfor %}</td>
         <td><small>{{ offer.created_at.strftime("%d.%m.%Y") }}{% if offer.published_at %}<br><span class="muted">publ. {{ offer.published_at.strftime("%d.%m") }}</span>{% endif %}</small></td>
         <td>

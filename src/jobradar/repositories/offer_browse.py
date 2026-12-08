@@ -1,17 +1,24 @@
 """Browsing all active offers with filters (the "Wszystkie oferty" page)."""
 
+import enum
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Select, String, cast, func, select
+from sqlalchemy import ColumnElement, Select, String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
 from jobradar.models import PUBLIC_SOURCES, JobOffer, WorkMode
+from jobradar.services.fx import latest_rates_subquery, pln_amount
 
 # Source filter value meaning "every source except the demo offers".
 REAL_SOURCES = "real"
+
+
+class OfferSort(enum.StrEnum):
+    NEWEST = "newest"
+    SALARY = "salary"  # highest top of the range first, in PLN
 
 
 @dataclass(frozen=True)
@@ -20,7 +27,8 @@ class OfferFilters:
     technology: str | None = None  # case-insensitive, exact technology name
     seniority: str | None = None
     work_mode: WorkMode | None = None
-    salary_from: int | None = None  # monthly; offers paying at least this much (top of range)
+    # Monthly PLN (foreign currencies converted at the NBP rate); top of the range at least this.
+    salary_from: int | None = None
     added_within: timedelta | None = None  # added to JobRadar no longer ago than this
 
 
@@ -35,7 +43,9 @@ def _escape_like(value: str) -> str:
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-def _filtered(query: Select[Any], filters: OfferFilters, now: datetime) -> Select[Any]:
+def _filtered(
+    query: Select[Any], filters: OfferFilters, now: datetime, top_pln: ColumnElement[Any]
+) -> Select[Any]:
     query = query.where(JobOffer.expired_at.is_(None))
     if filters.source == REAL_SOURCES:
         query = query.where(JobOffer.source.not_in(PUBLIC_SOURCES))
@@ -50,22 +60,40 @@ def _filtered(query: Select[Any], filters: OfferFilters, now: datetime) -> Selec
     if filters.work_mode is not None:
         query = query.where(JobOffer.work_mode == filters.work_mode)
     if filters.salary_from is not None:
-        top = func.coalesce(JobOffer.salary_max, JobOffer.salary_min)
-        query = query.where(top >= filters.salary_from)
+        query = query.where(top_pln >= filters.salary_from)
     if filters.added_within is not None:
         query = query.where(JobOffer.created_at >= now - filters.added_within)
     return query
 
 
 async def browse_offers(
-    session: AsyncSession, filters: OfferFilters, now: datetime, *, limit: int, offset: int = 0
+    session: AsyncSession,
+    filters: OfferFilters,
+    now: datetime,
+    *,
+    limit: int,
+    offset: int = 0,
+    sort: OfferSort = OfferSort.NEWEST,
 ) -> tuple[list[JobOffer], int]:
-    """Active offers matching the filters, newest first, with company and portal links."""
-    base = _filtered(select(JobOffer), filters, now)
+    """Active offers matching the filters, with company and portal links.
+
+    Newest first by default; `OfferSort.SALARY` puts the best paid (in PLN) first and offers
+    without a salary (or with a currency that has no NBP rate yet) last.
+    """
+    rates = latest_rates_subquery()
+    top_pln = pln_amount(
+        func.coalesce(JobOffer.salary_max, JobOffer.salary_min),
+        JobOffer.salary_currency,
+        rates.c.rate_pln,
+    )
+    joined = select(JobOffer).outerjoin(rates, rates.c.currency == JobOffer.salary_currency)
+    base = _filtered(joined, filters, now, top_pln)
     total = await session.scalar(select(func.count()).select_from(base.subquery())) or 0
+    newest = (JobOffer.created_at.desc(), JobOffer.id.desc())
+    order = (top_pln.desc().nulls_last(), *newest) if sort is OfferSort.SALARY else newest
     query = (
         base.options(joinedload(JobOffer.company), selectinload(JobOffer.links))
-        .order_by(JobOffer.created_at.desc(), JobOffer.id.desc())
+        .order_by(*order)
         .limit(limit)
         .offset(offset)
     )

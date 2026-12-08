@@ -17,6 +17,7 @@ from jobradar.embeddings.indexing import (
 )
 from jobradar.queue import EMBED_CVS, EMBED_OFFERS, ArqJobQueue
 from jobradar.seed import load_seed_data, seed_database
+from jobradar.services.fx import latest_rates, refresh_from_nbp
 from jobradar.services.ingest import run_source
 from jobradar.sources.registry import statuses
 
@@ -78,6 +79,17 @@ async def _fetch(source: str, force: bool) -> None:
     )
 
 
+async def _rates() -> None:
+    try:
+        async with get_sessionmaker()() as session:
+            status = await refresh_from_nbp(session, get_settings())
+            rates = await latest_rates(session)
+    finally:
+        await get_engine().dispose()
+    shown = ", ".join(f"{c} {rates[c]}" for c in ("EUR", "USD", "GBP", "CHF") if c in rates)
+    print(f"NBP table A: {status.value}; {len(rates)} currencies stored ({shown})")
+
+
 def _list_sources() -> None:
     settings = get_settings()
     print(f"JOBRADAR_ENVIRONMENT={settings.environment}")
@@ -110,6 +122,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Ignore the minimum interval between runs (never a block after 403/429/CAPTCHA)",
     )
+    commands.add_parser("rates", help="Refresh NBP exchange rates (at most once a day)")
     return parser
 
 
@@ -121,6 +134,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         if args.reset:
             asyncio.run(_reset_embeddings())
         asyncio.run(_embed_sync() if args.sync else _embed_enqueue())
+    elif args.command == "rates":
+        asyncio.run(_rates())
     elif args.command == "fetch":
         if args.list or not args.source:
             _list_sources()

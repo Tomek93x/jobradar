@@ -59,7 +59,7 @@
             <p class="meta">
               <span class="source-tag">{{ source_label(offer.source) }}</span>
               {% set salary = format_salary(offer.salary_min, offer.salary_max, offer.salary_currency) %}
-              {% if salary %}<span>{{ salary }}</span>{% endif %}
+              {% if salary %}<span>{{ salary }}{% set pln = format_salary_pln(offer.salary_min, offer.salary_max, offer.salary_currency, rates) %}{% if pln %} <small class="muted">({{ pln }})</small>{% endif %}</span>{% endif %}
               {% if m.assessment %}<span><span class="ai-badge">AI {{ m.assessment.llm_score }}/100</span></span>{% endif %}
             </p>
           </div>

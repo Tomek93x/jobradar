@@ -1,9 +1,11 @@
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
 from jobradar import __version__
+from jobradar.services.fx import PLN, to_pln
 from jobradar.sources.catalog import source_label
 
 WEB_DIR = Path(__file__).parent
@@ -32,9 +34,25 @@ def format_salary(
     return f"do {fmt(salary_max)}{cur}"
 
 
+def format_salary_pln(
+    salary_min: int | None,
+    salary_max: int | None,
+    currency: str | None,
+    rates: dict[str, Decimal],
+) -> str | None:
+    """Approximate PLN range for a foreign-currency salary (NBP average rate), else None."""
+    if currency is None or currency.upper() == PLN:
+        return None
+    low, high = to_pln(salary_min, currency, rates), to_pln(salary_max, currency, rates)
+    if low is None and high is None:
+        return None
+    return "\u2248\u00a0" + (format_salary(low, high, PLN) or "")
+
+
 WORK_MODE_LABELS = {"remote": "zdalnie", "hybrid": "hybrydowo", "onsite": "stacjonarnie"}
 
 templates.env.globals["format_salary"] = format_salary
+templates.env.globals["format_salary_pln"] = format_salary_pln
 templates.env.globals["source_label"] = source_label
 templates.env.globals["work_mode_label"] = lambda mode: WORK_MODE_LABELS.get(str(mode), str(mode))
 

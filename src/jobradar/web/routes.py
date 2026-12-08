@@ -51,6 +51,7 @@ from jobradar.repositories.matching import similarity_for_offer, top_offers_for_
 from jobradar.repositories.offer_browse import (
     REAL_SOURCES,
     OfferFilters,
+    OfferSort,
     browse_offers,
     filter_options,
 )
@@ -64,6 +65,7 @@ from jobradar.services.assessment import (
     release_reservation,
     reserve_quota,
 )
+from jobradar.services.fx import latest_rates
 from jobradar.services.guests import delete_guest, save_guest_cv
 from jobradar.sources.registry import statuses
 from jobradar.web.templating import templates
@@ -108,7 +110,9 @@ def scale(similarity: float, settings: Settings) -> dict[str, Any]:
 
 
 def render(request: Request, name: str, user: User | None, **context: Any) -> HTMLResponse:
-    return templates.TemplateResponse(request, name, {"current_user": user, **context})
+    # `rates` (NBP, for salaries in PLN) is loaded only by pages that show salaries.
+    defaults: dict[str, Any] = {"current_user": user, "rates": {}}
+    return templates.TemplateResponse(request, name, {**defaults, **context})
 
 
 @router.get("/", response_class=HTMLResponse, name="landing")
@@ -199,7 +203,8 @@ async def cv_matches(
         }
         for offer, similarity in rows
     ]
-    return render(request, "cv.html", current, cv=cv, matches=matches, scope=scope)
+    rates = await latest_rates(session)
+    return render(request, "cv.html", current, cv=cv, matches=matches, scope=scope, rates=rates)
 
 
 @router.get("/app/cvs/{cv_id}/offers/{offer_id}", name="offer_detail", response_class=HTMLResponse)
@@ -235,6 +240,7 @@ async def offer_detail(
         assessment=assessment,
         quota=quota,
         links=list(links),
+        rates=await latest_rates(session),
     )
 
 
@@ -484,6 +490,7 @@ async def all_offers(
     mode: str | None = None,
     salary_from: str | None = None,
     added: str | None = None,
+    sort: str | None = None,
     page: Annotated[int, Query(ge=1, le=1000)] = 1,
 ) -> HTMLResponse:
     """Every active offer with filters, newest first, with links to the original postings.
@@ -504,8 +511,14 @@ async def all_offers(
         added_within=ADDED_WITHIN[added][1] if added in ADDED_WITHIN else None,
     )
     now = datetime.now(UTC)
+    order = OfferSort(sort) if sort in set(OfferSort) else OfferSort.NEWEST
     offers, total = await browse_offers(
-        session, filters, now, limit=OFFERS_PAGE_SIZE, offset=(page - 1) * OFFERS_PAGE_SIZE
+        session,
+        filters,
+        now,
+        limit=OFFERS_PAGE_SIZE,
+        offset=(page - 1) * OFFERS_PAGE_SIZE,
+        sort=order,
     )
     pages = max(1, -(-total // OFFERS_PAGE_SIZE))
     query = {k: v for k, v in request.query_params.items() if k != "page"}
@@ -520,9 +533,10 @@ async def all_offers(
         pages=pages,
         filters=filters,
         selected={"source": source, "tech": tech or "", "level": level or "", "mode": mode or "",
-                  "salary_from": salary or "", "added": added or ""},
+                  "salary_from": salary or "", "added": added or "", "sort": order.value},
         options=await filter_options(session),
         added_choices=ADDED_WITHIN,
         page_url=lambda n: f"{request.url_for('all_offers')}?{urlencode({**query, 'page': n})}",
         real_sources=REAL_SOURCES,
+        rates=await latest_rates(session),
     )  # fmt: skip

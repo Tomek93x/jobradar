@@ -16,6 +16,7 @@ from jobradar.embeddings.indexing import embed_pending_cvs, embed_pending_offers
 from jobradar.llm import create_match_scorer
 from jobradar.queue import ASSESS_MATCH, EMBED_CVS, EMBED_OFFERS, ArqJobQueue
 from jobradar.services.assessment import assess_pair
+from jobradar.services.fx import refresh_from_nbp
 from jobradar.services.guests import purge_expired_guest_data
 from jobradar.services.ingest import run_enabled_sources
 
@@ -94,6 +95,12 @@ async def fetch_offers(ctx: dict[str, Any]) -> int:
     return sum(run.created for run in runs)
 
 
+async def refresh_exchange_rates(ctx: dict[str, Any]) -> str:
+    """Daily NBP table A (salaries in PLN); on failure the last stored rates stay in use."""
+    async with ctx["sessionmaker"]() as session:
+        return (await refresh_from_nbp(session, get_settings())).value
+
+
 class WorkerSettings:
     functions: ClassVar[list[Function]] = [
         func(embed_offers, name=EMBED_OFFERS),
@@ -105,6 +112,8 @@ class WorkerSettings:
         cron(purge_guests, minute=set(range(0, 60, 15)), run_at_startup=True, unique=True),
         # Hourly, one source after another (with polite delays this takes a few minutes).
         cron(fetch_offers, minute={5}, unique=True, timeout=1800),
+        # NBP publishes table A around noon Warsaw time; cached for the day in the database.
+        cron(refresh_exchange_rates, hour={11, 15}, minute={30}, run_at_startup=True, unique=True),
     ]
     on_startup = startup
     on_shutdown = shutdown

@@ -134,6 +134,14 @@ opisuje [`docs/sources.md`](docs/sources.md).
 - **Panel:** `/app/sources` pokazuje stan źródeł, liczniki i historię uruchomień.
 - **Wszystkie oferty:** `/app/offers` to lista aktywnych ofert od najnowszych z filtrami
   (źródło, technologia, poziom, tryb pracy, widełki, data dodania) i linkami do oryginałów.
+  Sortowanie: od najnowszych albo po najwyższych widełkach.
+- **Widełki w PLN:** kwoty w obcych walutach są przeliczane po kursie średnim NBP (tabela A).
+  Kursy pobiera worker raz dziennie (i przy starcie), zapisuje w tabeli `exchange_rates`
+  i nie pyta NBP ponownie tego samego dnia. Gdy NBP nie odpowiada, zostaje ostatni zapisany
+  kurs. Filtr „widełki od” i sortowanie porównują kwoty w PLN, a strona pokazuje oryginał
+  i przeliczenie („≈ 17 753–26 629 PLN”). Ręcznie: `jobradar rates`. Brak waluty oznacza PLN;
+  waluta bez kursu nie jest zgadywana (oferta odpada z filtra widełek i trafia na koniec
+  sortowania).
 - **Dopasowania:** przełącznik „tylko prawdziwe oferty / wszystkie”. Lokalnie domyślnie
   prawdziwe, bo oferty demo są pisane pod typowe profile i zajmowałyby całą czołówkę.
 
@@ -213,4 +221,5 @@ Na stronie oferty ocena działa w tle, bez blokowania żądania HTTP:
 | `companies` | firmy publikujące oferty |
 | `job_offers` | oferty: opis, tryb pracy, widełki, embedding (wyszukiwanie dokładne, cosine) |
 | `match_results` | wynik dopasowania CV ↔ oferta: podobieństwo wektorowe + ocena LLM (wynik, mocne strony, braki, uzasadnienie, model, klucz cache) |
+| `exchange_rates` | kursy średnie NBP (tabela A) per waluta i dzień, do przeliczania widełek na PLN |
 | `llm_usage` | każde wywołanie LLM: użytkownik, model, tokeny, czas (limit dzienny, koszty) |
