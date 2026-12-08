@@ -38,7 +38,7 @@ Jinja2 + HTMX · pytest · ruff · mypy · Docker Compose · docelowo k3s + Helm
 - [x] API ofert (CRUD): `GET/POST /offers`, `GET/PATCH/DELETE /offers/{id}`
 - [x] Seed ofert (`jobradar seed`)
 - [x] Embeddingi: dostawca Gemini lub offline `fake`, liczone w tle przez worker arq
-- [x] Wyszukiwanie wektorowe: `GET /cvs/{cv_id}/matches?limit=N` (top N ofert, cosine, HNSW)
+- [x] Wyszukiwanie wektorowe: `GET /cvs/{cv_id}/matches?limit=N` (top N ofert, cosine, dokładne k-NN)
 - [x] Ocena dopasowania przez LLM: `POST /cvs/{cv_id}/matches/assessments` (Gemini Flash, cache, limit dzienny)
 - [x] Frontend HTMX + Pico CSS: strona startowa, logowanie demo jednym kliknięciem, dopasowania, szczegóły oferty, „Oceń AI” w tle
 - [x] Autoryzacja: dopasowania tylko dla właściciela CV, demo tylko do odczytu, limit LLM dla demo na IP
@@ -154,8 +154,14 @@ liczbę zapytań SQL (4) niezależnie od `limit`:
 - użytkownik z sesji;
 - sprawdzenie, czy CV należy do niego;
 - stan embeddingu CV;
-- jedno zapytanie po oferty z dołączonymi firmami, z wektorem CV pobieranym w podzapytaniu
-  i obsługiwane przez indeks HNSW.
+- jedno zapytanie po oferty z dołączonymi firmami, z wektorem CV pobieranym w podzapytaniu.
+
+Wyszukiwanie jest dokładne (bez indeksu HNSW). Indeks przybliżony bierze ok. 40 najbliższych
+kandydatów (`hnsw.ef_search`) i dopiero na nich stosuje `WHERE`. Gdy wśród nich były oferty
+wygasłe, demo (przy „tylko prawdziwe”) albo martwe wiersze po wycofanych transakcjach,
+aktywne oferty po cichu znikały z wyników. Przy kilku tysiącach ofert pełny skan trwa
+milisekundy; indeks (z `hnsw.iterative_scan`) warto wrócić dopiero przy setkach tysięcy.
+Pilnuje tego `tests/test_matching_exact.py`.
 
 Pilnuje tego test `test_matches_query_count_is_constant`.
 Jeśli wektor CV nie jest jeszcze policzony, endpoint zwraca `409` i zleca jego obliczenie.
@@ -205,6 +211,6 @@ Na stronie oferty ocena działa w tle, bez blokowania żądania HTTP:
 | `users` | użytkownicy (flaga `is_demo` dla konta demo) |
 | `cvs` | CV użytkownika: treść + embedding (`vector(1024)`) |
 | `companies` | firmy publikujące oferty |
-| `job_offers` | oferty: opis, tryb pracy, widełki, embedding z indeksem HNSW (cosine) |
+| `job_offers` | oferty: opis, tryb pracy, widełki, embedding (wyszukiwanie dokładne, cosine) |
 | `match_results` | wynik dopasowania CV ↔ oferta: podobieństwo wektorowe + ocena LLM (wynik, mocne strony, braki, uzasadnienie, model, klucz cache) |
 | `llm_usage` | każde wywołanie LLM: użytkownik, model, tokeny, czas (limit dzienny, koszty) |

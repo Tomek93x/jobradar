@@ -2,7 +2,7 @@ import enum
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -32,13 +32,9 @@ class JobOffer(TimestampMixin, Base):
             "salary_min IS NULL OR salary_max IS NULL OR salary_min <= salary_max",
             name="salary_range",
         ),
-        # Approximate nearest-neighbour index for cosine similarity search.
-        Index(
-            "ix_job_offers_embedding_hnsw",
-            "embedding",
-            postgresql_using="hnsw",
-            postgresql_ops={"embedding": "vector_cosine_ops"},
-        ),
+        # No HNSW index on `embedding` on purpose: approximate search takes ~40 candidates
+        # and only then applies WHERE (expired, demo vs real), so live offers went missing.
+        # Exact k-NN over a few thousand offers takes milliseconds (docs: README, decisions).
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
