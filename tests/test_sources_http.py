@@ -1,0 +1,233 @@
+"""PoliteClient: the safety rules for fetching, on recorded responses (no network)."""
+
+from collections.abc import Callable
+from pathlib import Path
+
+import httpx
+import pytest
+
+from jobradar.config import Settings
+from jobradar.sources.base import PortalSource, ScrapingNotAllowedError, SourceUnavailableError
+from jobradar.sources.catalog import CATALOG
+from jobradar.sources.http import (
+    PoliteClient,
+    RequestBudgetExhaustedError,
+    RobotsDisallowedError,
+    SourceBlockedError,
+    SourceHttpError,
+)
+
+FIXTURES = Path(__file__).parent / "fixtures" / "sources"
+NFJ_ROBOTS = (FIXTURES / "robots" / "nofluffjobs.txt").read_text("utf-8")
+CHALLENGE = (FIXTURES / "common" / "cloudflare_challenge.html").read_text("utf-8")
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+class Recorder:
+    """Serves canned responses by path and records every request."""
+
+    def __init__(self, routes: dict[str, httpx.Response]) -> None:
+        self.routes = routes
+        self.requests: list[httpx.Request] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        return self.routes.get(request.url.path, httpx.Response(404))
+
+    @property
+    def paths(self) -> list[str]:
+        return [r.url.path for r in self.requests]
+
+
+class FakeTime:
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.slept: list[float] = []
+
+    def clock(self) -> float:
+        return self.now
+
+    async def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.now += seconds
+
+
+def html(text: str, status: int = 200, headers: dict[str, str] | None = None) -> httpx.Response:
+    return httpx.Response(
+        status, text=text, headers={"content-type": "text/html", **(headers or {})}
+    )
+
+
+def make_client(
+    recorder: Recorder,
+    *,
+    check_robots: bool = True,
+    max_requests: int = 10,
+    fake_time: FakeTime | None = None,
+) -> PoliteClient:
+    fake_time = fake_time or FakeTime()
+    return PoliteClient(
+        "nofluffjobs",
+        contact="owner@example.com",
+        delay_seconds=5,
+        max_requests=max_requests,
+        check_robots=check_robots,
+        transport=httpx.MockTransport(recorder),
+        sleep=fake_time.sleep,
+        clock=fake_time.clock,
+    )
+
+
+def nfj_routes(**extra: httpx.Response) -> dict[str, httpx.Response]:
+    return {"/robots.txt": httpx.Response(200, text=NFJ_ROBOTS), **extra}
+
+
+# --- identification and cookies ---
+
+
+async def test_honest_user_agent_with_contact_and_no_cookies() -> None:
+    recorder = Recorder(
+        nfj_routes(**{"/pl/job/a": html("ok", headers={"set-cookie": "session=abc; Path=/"})})
+    )
+    async with make_client(recorder) as client:
+        await client.get("https://nofluffjobs.com/pl/job/a")
+        await client.get("https://nofluffjobs.com/pl/job/a")
+
+    agent = recorder.requests[-1].headers["user-agent"]
+    assert agent.startswith("JobRadar/") and "contact: owner@example.com" in agent
+    assert "Mozilla" not in agent  # no browser impersonation
+    assert all("cookie" not in r.headers for r in recorder.requests)
+
+
+# --- robots.txt ---
+
+
+async def test_robots_is_respected_and_read_once_per_run() -> None:
+    recorder = Recorder(nfj_routes(**{"/pl/job/a": html("ok")}))
+    async with make_client(recorder) as client:
+        await client.get("https://nofluffjobs.com/pl/job/a")
+        with pytest.raises(RobotsDisallowedError):
+            await client.get("https://nofluffjobs.com/pl/posting/a")  # Disallow: /pl/posting/
+        with pytest.raises(RobotsDisallowedError):
+            await client.get("https://nofluffjobs.com/api/posting")  # Disallow: /api/
+
+    assert recorder.paths == ["/robots.txt", "/pl/job/a"]  # disallowed URLs never requested
+
+    async with make_client(recorder) as next_run:
+        await next_run.get("https://nofluffjobs.com/pl/job/a")
+    assert recorder.paths.count("/robots.txt") == 2  # every run reads robots.txt again
+
+
+@pytest.mark.parametrize(
+    ("robots", "allowed"),
+    [
+        (httpx.Response(404), True),  # no robots.txt: allowed
+        (httpx.Response(500), False),  # unreachable: complete disallow
+        (httpx.Response(200, text="User-agent: *\nDisallow: /"), False),
+        (
+            httpx.Response(
+                200, text="User-agent: JobRadar\nDisallow: /\n\nUser-agent: *\nAllow: /"
+            ),
+            False,
+        ),
+    ],
+)
+async def test_robots_edge_cases(robots: httpx.Response, allowed: bool) -> None:
+    recorder = Recorder({"/robots.txt": robots, "/x": html("ok")})
+    async with make_client(recorder) as client:
+        assert await client.allowed("https://portal.example/x") is allowed
+
+
+async def test_api_clients_skip_robots_when_configured() -> None:
+    recorder = Recorder({"/api/jobs": httpx.Response(200, json={"data": []})})
+    async with make_client(recorder, check_robots=False) as client:
+        assert await client.get_json("https://api.example/api/jobs") == {"data": []}
+    assert recorder.paths == ["/api/jobs"]
+
+
+# --- pace and budget ---
+
+
+async def test_waits_between_requests() -> None:
+    fake_time = FakeTime()
+    recorder = Recorder(nfj_routes(**{"/pl/job/a": html("ok")}))
+    async with make_client(recorder, fake_time=fake_time) as client:
+        await client.get("https://nofluffjobs.com/pl/job/a")  # robots.txt + page
+        fake_time.now += 2  # e.g. parsing took 2 s
+        await client.get("https://nofluffjobs.com/pl/job/a")
+
+    assert fake_time.slept == [5, 3]
+
+
+async def test_request_budget_ends_the_run() -> None:
+    recorder = Recorder(nfj_routes(**{"/pl/job/a": html("ok")}))
+    async with make_client(recorder, max_requests=2) as client:
+        await client.get("https://nofluffjobs.com/pl/job/a")
+        with pytest.raises(RequestBudgetExhaustedError):
+            await client.get("https://nofluffjobs.com/pl/job/a")
+    assert len(recorder.requests) == 2
+
+
+# --- blocks ---
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        html("Forbidden", 403),
+        html("Too many requests", 429),
+        html(CHALLENGE, 403),  # recorded Cloudflare challenge
+        html(CHALLENGE, 200),  # a challenge served with 200 is still a block
+    ],
+)
+async def test_block_signals_stop_the_source(response: httpx.Response) -> None:
+    recorder = Recorder(nfj_routes(**{"/pl/job/a": response}))
+    async with make_client(recorder) as client:
+        with pytest.raises(SourceBlockedError):
+            await client.get("https://nofluffjobs.com/pl/job/a")
+
+
+async def test_blocked_robots_txt_is_a_block_too() -> None:
+    recorder = Recorder({"/robots.txt": html(CHALLENGE, 403)})
+    async with make_client(recorder) as client:
+        with pytest.raises(SourceBlockedError):
+            await client.get("https://theprotocol.it/praca")
+
+
+async def test_ordinary_page_mentioning_captcha_is_not_a_block() -> None:
+    page = '<html><script src="https://www.google.com/recaptcha/api.js"></script>ok</html>'
+    recorder = Recorder(nfj_routes(**{"/pl/job/a": html(page)}))
+    async with make_client(recorder) as client:
+        assert "ok" in await client.get_text("https://nofluffjobs.com/pl/job/a")
+
+
+async def test_server_errors_are_errors_not_blocks() -> None:
+    recorder = Recorder(nfj_routes(**{"/pl/job/a": html("oops", 500)}))
+    async with make_client(recorder) as client:
+        with pytest.raises(SourceHttpError):
+            await client.get("https://nofluffjobs.com/pl/job/a")
+
+
+# --- production lock ---
+
+
+class DummyPortal(PortalSource):
+    info = CATALOG["nofluffjobs"]
+
+
+@pytest.mark.parametrize("environment", ["production", "test"])
+def test_portal_scrapers_are_hard_blocked_outside_local(environment: str) -> None:
+    settings = Settings(_env_file=None, environment=environment, fetch_contact="me@example.com")
+    with pytest.raises(ScrapingNotAllowedError):
+        DummyPortal(settings)
+
+
+def test_default_environment_is_production() -> None:
+    assert Settings(_env_file=None).environment == "production"
+
+
+def test_portal_scrapers_need_a_contact() -> None:
+    with pytest.raises(SourceUnavailableError, match="JOBRADAR_FETCH_CONTACT"):
+        DummyPortal(Settings(_env_file=None, environment="local"))
+    assert DummyPortal(Settings(_env_file=None, environment="local", fetch_contact="me@x.pl"))

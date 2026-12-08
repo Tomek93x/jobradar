@@ -40,6 +40,18 @@ class Settings(BaseSettings):
     guest_cv_ttl_hours: int = 24
     guest_cv_daily_limit_per_ip: int = 5
 
+    # "local" enables portal scrapers (private use only); anything else allows only sources
+    # with an official API. Defaults to the safe value.
+    environment: Literal["local", "production", "test"] = "production"
+    # Comma-separated job sources to run (see docs/sources.md).
+    fetch_sources: str = "nofluffjobs,arbeitnow,remotive,adzuna"
+    # Contact (e-mail or URL) put in the User-Agent; portal scrapers refuse to run without it.
+    fetch_contact: str | None = None
+    fetch_delay_seconds: float = 5.0  # between requests to one portal
+    fetch_max_requests: int = 20  # per source and run
+    adzuna_app_id: str | None = None
+    adzuna_app_key: SecretStr | None = None
+
     # Signs the session cookie. If unset, a random key is generated at startup
     # (sessions then do not survive a restart). Set it in production.
     session_secret: SecretStr | None = None
