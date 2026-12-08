@@ -17,6 +17,7 @@ from jobradar.models import TechAlias
 from jobradar.repositories.offers import update_offer
 from jobradar.skills.dictionary import find_in_text, is_not_technology, normalize_tag
 from jobradar.skills.extraction import (
+    CvSkills,
     cv_skills,
     extract_offer_skills,
     reset_offer_skills,
@@ -172,3 +173,12 @@ def test_worker_and_cli() -> None:
     job = next(j for j in worker.WorkerSettings.cron_jobs if j.name == "cron:extract_skills")
     assert job.minute == {25} and job.run_at_startup
     assert build_parser().parse_args(["skills", "--reset"]).reset
+
+
+def test_cv_skills_fall_back_to_whole_words_for_tags_outside_the_dictionary() -> None:
+    cv = CvSkills("Projektowałam API w FastAPI, code review w Gerrit; k8s, C#.")
+    assert cv.has("Kubernetes") and cv.has("FastAPI")  # dictionary with synonyms
+    assert cv.has("API") and cv.has("gerrit")  # unknown tags: literal whole word
+    assert not cv.has("Terraform")  # a dictionary technology is never guessed from text
+    assert not cv.has("Fast")  # only whole words ("FastAPI" is not "Fast")
+    assert not cv.has("Bazel")

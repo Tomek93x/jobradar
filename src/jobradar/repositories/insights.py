@@ -6,7 +6,7 @@ from sqlalchemy import func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jobradar.models import CV, PUBLIC_SOURCES, JobOffer
-from jobradar.skills.extraction import cv_skills
+from jobradar.skills.extraction import CvSkills
 
 
 @dataclass(frozen=True)
@@ -65,10 +65,8 @@ async def cv_gaps(
     session: AsyncSession, cv: CV, *, top_n: int = 50, real_only: bool = False, shown: int = 20
 ) -> GapAnalysis:
     analysed, counts = await skill_frequencies(session, cv.id, top_n, real_only=real_only)
-    have = {s.lower() for s in cv_skills(cv.content)}
-    shares = [
-        SkillShare(name, n, round(100 * n / analysed), name.lower() in have) for name, n in counts
-    ]
+    have = CvSkills(cv.content)
+    shares = [SkillShare(name, n, round(100 * n / analysed), have.has(name)) for name, n in counts]
     return GapAnalysis(
         analysed=analysed,
         missing=[s for s in shares if not s.in_cv][:shown],

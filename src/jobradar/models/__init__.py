@@ -5,6 +5,7 @@ from jobradar.models.company import Company
 from jobradar.models.cv import CV
 from jobradar.models.exchange_rate import ExchangeRate
 from jobradar.models.fetch_run import FetchRun
+from jobradar.models.interview import InterviewPrepResult
 from jobradar.models.llm_usage import LlmUsage
 from jobradar.models.match import MatchResult
 from jobradar.models.offer import PUBLIC_SOURCES, JobOffer, WorkMode
@@ -25,6 +26,7 @@ __all__ = [
     "DailyReport",
     "ExchangeRate",
     "FetchRun",
+    "InterviewPrepResult",
     "JobOffer",
     "LlmUsage",
     "MatchResult",

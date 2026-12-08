@@ -131,6 +131,19 @@ odmowa.
   - Wykresy: Chart.js z lokalnej kopii. Paleta jest sprawdzona walidatorem kontrastu
     i daltonizmu, a każdy wykres ma widok tabeli.
 
+## Przygotowanie do rozmowy
+- Przycisk na stronie oferty: model generuje 10 prawdopodobnych pytań technicznych, każde
+  z tematem, uzasadnieniem („dlaczego to padnie”) i krótkimi wskazówkami do odpowiedzi.
+- Do promptu trafiają wymagania oferty, CV i braki CV względem oferty. Braki liczy słownik
+  technologii, a tagi spoza słownika są szukane w CV jako całe słowa.
+- Działa tak samo jak ocena AI:
+  - generowanie w workerze arq, a strona odpytuje o wynik przez HTMX;
+  - limit jest rezerwowany przed zadaniem i zwalniany przy błędzie;
+  - deterministyczne `job_id` sprawia, że podwójne kliknięcie nie kosztuje drugi raz;
+  - wynik trafia do cache w tabeli `interview_preps` pod hashem wejścia (wersja promptu,
+    model, teksty, braki). Zmiana CV albo oferty unieważnia pytania.
+- Odpowiedź modelu jest walidowana przez Pydantic (dokładnie 10 pytań, limity długości).
+
 ## Codzienny raport
 Worker raz dziennie (`JOBRADAR_REPORT_HOUR_UTC`, domyślnie 6:00 UTC) przygotowuje raport dla
 każdego zarejestrowanego użytkownika z CV (bez gości).
@@ -307,4 +320,5 @@ Na stronie oferty ocena działa w tle, bez blokowania żądania HTTP:
 | `application_events` | historia wpisu w trackerze (utworzenie, zmiany statusu, notatki, follow-upy) |
 | `daily_reports` | codzienne raporty: dzień, próg, liczba ofert i przypomnień, kanały wysyłki, treść HTML |
 | `tech_aliases` | cache odpowiedzi LLM: nieznany tag oferty → kanoniczna technologia (albo „nie technologia”) |
+| `interview_preps` | pytania na rozmowę dla pary CV–oferta (cache po hashu wejścia) |
 | `llm_usage` | każde wywołanie LLM: użytkownik, model, tokeny, czas (limit dzienny, koszty) |

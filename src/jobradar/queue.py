@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 EMBED_OFFERS = "embed_offers"
 EMBED_CVS = "embed_cvs"
 ASSESS_MATCH = "assess_match"
+PREPARE_INTERVIEW = "prepare_interview"
 
 EnqueueResult = Literal["enqueued", "duplicate", "failed"]
 JobState = Literal["pending", "done", "failed", "unknown"]

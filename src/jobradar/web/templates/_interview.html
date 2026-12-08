@@ -1,0 +1,16 @@
+{# Generated questions: expects prep (InterviewPrepResult). #}
+{% if prep.gaps %}
+  <p><small class="muted">Braki uwzględnione w pytaniach: {{ prep.gaps | join(", ") }}</small></p>
+{% endif %}
+<ol class="interview-questions">
+  {% for q in prep.questions %}
+    <li>
+      <details>
+        <summary><strong>{{ q.question }}</strong> <span class="chip">{{ q.topic }}</span></summary>
+        <p class="muted"><small>{{ q.why }}</small></p>
+        <ul>{% for hint in q.hints %}<li>{{ hint }}</li>{% endfor %}</ul>
+      </details>
+    </li>
+  {% endfor %}
+</ol>
+<p><small class="muted">Wygenerowano {{ prep.created_at.strftime("%d.%m.%Y %H:%M") }} · {{ prep.model }}</small></p>

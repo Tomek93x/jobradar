@@ -42,6 +42,7 @@ from jobradar.cv_input import (
 )
 from jobradar.db.session import get_session
 from jobradar.llm import MatchScorer
+from jobradar.llm.interview import QuestionGenerator, get_question_generator
 from jobradar.matching_scale import match_level, match_percent
 from jobradar.models import CV, JobOffer, OfferLink, User, WorkMode
 from jobradar.queue import ASSESS_MATCH, EMBED_CVS, JobQueue, get_job_queue
@@ -67,6 +68,7 @@ from jobradar.services.assessment import (
 )
 from jobradar.services.fx import latest_rates
 from jobradar.services.guests import delete_guest, save_guest_cv
+from jobradar.services.interview import current_prep
 from jobradar.services.tracker import tracked_statuses
 from jobradar.sources.registry import statuses
 from jobradar.web.templating import templates
@@ -217,6 +219,7 @@ async def offer_detail(
     session: SessionDep,
     settings: SettingsDep,
     scorer: ScorerDep,
+    interviewer: Annotated[QuestionGenerator, Depends(get_question_generator)],
 ) -> HTMLResponse:
     current = page_user(user)
     cv = await get_owned_cv(session, current, cv_id)
@@ -239,6 +242,7 @@ async def offer_detail(
         offer=offer,
         match=scale(similarity, settings) if similarity is not None else None,
         assessment=assessment,
+        prep=await current_prep(session, interviewer.model, cv, offer),
         quota=quota,
         links=list(links),
         rates=await latest_rates(session),

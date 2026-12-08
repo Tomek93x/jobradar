@@ -62,6 +62,23 @@ FETCH_REQUESTS = Counter(
 )
 
 
+def record_llm_usage(
+    kind: str,
+    model: str,
+    input_tokens: int | None,
+    output_tokens: int | None,
+    input_usd_per_mtok: float,
+    output_usd_per_mtok: float,
+) -> None:
+    """One successful LLM call: count it, its tokens and its estimated cost."""
+    LLM_CALLS.labels(kind, model, "ok").inc()
+    LLM_TOKENS.labels(model, "input").inc(input_tokens or 0)
+    LLM_TOKENS.labels(model, "output").inc(output_tokens or 0)
+    LLM_COST.labels(model).inc(
+        llm_cost_usd(input_tokens, output_tokens, input_usd_per_mtok, output_usd_per_mtok)
+    )
+
+
 def llm_cost_usd(
     input_tokens: int | None,
     output_tokens: int | None,

@@ -20,7 +20,13 @@ from jobradar.embeddings.indexing import (
     reset_embeddings,
 )
 from jobradar.models import CV, JobOffer
-from jobradar.queue import ASSESS_MATCH, EMBED_CVS, EMBED_OFFERS, ArqJobQueue
+from jobradar.queue import (
+    ASSESS_MATCH,
+    EMBED_CVS,
+    EMBED_OFFERS,
+    PREPARE_INTERVIEW,
+    ArqJobQueue,
+)
 from tests.factories import make_company, make_offer, make_user_with_cv, unit_vector
 
 
@@ -203,7 +209,7 @@ async def test_worker_fails_fast_on_permanent_error(db_session: AsyncSession) ->
 
 def test_worker_settings_register_jobs() -> None:
     names = {f.name for f in worker.WorkerSettings.functions}
-    assert names == {EMBED_OFFERS, EMBED_CVS, ASSESS_MATCH}
+    assert names == {EMBED_OFFERS, EMBED_CVS, ASSESS_MATCH, PREPARE_INTERVIEW}
 
 
 # --- queue adapter ---

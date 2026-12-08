@@ -15,17 +15,19 @@ from jobradar.config import get_settings
 from jobradar.db.session import get_engine, get_sessionmaker
 from jobradar.embeddings import EmbeddingError
 from jobradar.embeddings.indexing import embed_pending_cvs, embed_pending_offers
+from jobradar.llm.interview import create_question_generator
 from jobradar.observability.instrumented import (
     instrument_job,
     instrumented_embeddings,
     instrumented_scorer,
 )
 from jobradar.observability.logs import configure_logging
-from jobradar.queue import ASSESS_MATCH, EMBED_CVS, EMBED_OFFERS, ArqJobQueue
+from jobradar.queue import ASSESS_MATCH, EMBED_CVS, EMBED_OFFERS, PREPARE_INTERVIEW, ArqJobQueue
 from jobradar.services.assessment import assess_pair
 from jobradar.services.fx import refresh_from_nbp
 from jobradar.services.guests import purge_expired_guest_data
 from jobradar.services.ingest import run_enabled_sources
+from jobradar.services.interview import prepare_interview
 from jobradar.services.report import run_daily_reports
 from jobradar.skills.extraction import extract_offer_skills
 from jobradar.skills.normalizer import create_tag_normalizer
@@ -43,6 +45,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["provider"] = instrumented_embeddings(settings)
     ctx["scorer"] = instrumented_scorer(settings)
     ctx["normalizer"] = create_tag_normalizer(settings)
+    ctx["interviewer"] = create_question_generator(settings)
     ctx["sessionmaker"] = get_sessionmaker()
 
 
@@ -50,6 +53,7 @@ async def shutdown(ctx: dict[str, Any]) -> None:
     await ctx["provider"].aclose()
     await ctx["scorer"].aclose()
     await ctx["normalizer"].aclose()
+    await ctx["interviewer"].aclose()
     await get_engine().dispose()
 
 
@@ -95,6 +99,19 @@ async def assess_match(
             reservation_id=reservation_id,
         )
         return match.llm_score if match is not None else None
+
+
+@instrument_job(PREPARE_INTERVIEW)
+async def prepare_interview_job(
+    ctx: dict[str, Any], cv_id: int, offer_id: int, reservation_id: int
+) -> int:
+    """10 likely interview questions for a CV-offer pair; not retried (quota released)."""
+    async with ctx["sessionmaker"]() as session:
+        prep = await prepare_interview(
+            session, ctx["interviewer"], get_settings(), cv_id=cv_id, offer_id=offer_id,
+            reservation_id=reservation_id, now=datetime.now(UTC),
+        )  # fmt: skip
+        return prep.id if prep is not None else 0
 
 
 @instrument_job("purge_guests")
@@ -145,6 +162,7 @@ class WorkerSettings:
         func(embed_offers, name=EMBED_OFFERS),
         func(embed_cvs, name=EMBED_CVS),
         func(assess_match, name=ASSESS_MATCH, max_tries=1, timeout=120),
+        func(prepare_interview_job, name=PREPARE_INTERVIEW, max_tries=1, timeout=180),
     ]
     # Every 15 minutes (and at startup): a guest CV lives at most 24 h + 15 min.
     cron_jobs: ClassVar[list[CronJob]] = [

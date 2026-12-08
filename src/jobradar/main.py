@@ -17,11 +17,13 @@ from jobradar.api.metrics import router as metrics_router
 from jobradar.api.offers import router as offers_router
 from jobradar.config import Settings, get_settings
 from jobradar.db.session import get_engine
+from jobradar.llm.interview import create_question_generator
 from jobradar.observability.instrumented import instrumented_scorer
 from jobradar.observability.logs import configure_logging
 from jobradar.observability.middleware import RequestContextMiddleware
 from jobradar.queue import ArqJobQueue
 from jobradar.web.insights import router as insights_router
+from jobradar.web.interview import router as interview_router
 from jobradar.web.reports import router as reports_router
 from jobradar.web.routes import LoginRequiredError
 from jobradar.web.routes import router as web_router
@@ -37,10 +39,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     redis = await create_pool(RedisSettings.from_dsn(settings.redis_url))
     app.state.job_queue = ArqJobQueue(redis)
     app.state.match_scorer = instrumented_scorer(settings)
+    app.state.question_generator = create_question_generator(settings)
     try:
         yield
     finally:
         await app.state.match_scorer.aclose()
+        await app.state.question_generator.aclose()
         await redis.aclose()
         await get_engine().dispose()
 
@@ -83,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tracker_router)
     app.include_router(reports_router)
     app.include_router(insights_router)
+    app.include_router(interview_router)
     app.include_router(health_router)
     app.include_router(offers_router)
     app.include_router(matches_router)

@@ -1,0 +1,9 @@
+{# Failure with a retry button: expects message, cv_id, offer_id. #}
+<article class="notice-error">
+  <p>{{ message }}</p>
+  <button class="secondary"
+          hx-post="{{ url_for('start_interview_prep', cv_id=cv_id, offer_id=offer_id) }}"
+          hx-target="#interview-box" hx-swap="innerHTML" hx-disabled-elt="this">
+    Spróbuj ponownie
+  </button>
+</article>

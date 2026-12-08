@@ -52,4 +52,16 @@
     {% endif %}
   </div>
 </section>
+
+<section id="interview-section">
+  <h2>Przygotowanie do rozmowy</h2>
+  <div id="interview-box" aria-live="polite">
+    {% if prep %}
+      {% include "_interview.html" %}
+    {% else %}
+      {% set cv_id, offer_id = cv.id, offer.id %}
+      {% include "_interview_start.html" %}
+    {% endif %}
+  </div>
+</section>
 {% endblock %}

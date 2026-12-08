@@ -184,3 +184,10 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
 .chart-box { position: relative; min-height: 8rem; }
 .chart-table { font-size: 0.85rem; margin-top: 0.5rem; }
 .scope-toggle a.scope-gap { margin-left: auto; }
+
+/* Interview prep */
+.interview-questions > li { margin-bottom: 0.5rem; }
+.interview-questions details { margin: 0; }
+.interview-questions summary { line-height: 1.4; }
+.chip { display: inline-block; font-size: 0.75rem; padding: 0.05rem 0.5rem; border-radius: 1rem;
+        background: var(--pico-secondary-background); color: var(--pico-secondary-inverse); }

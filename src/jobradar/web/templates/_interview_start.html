@@ -1,0 +1,9 @@
+{# Start button: expects cv_id, offer_id. #}
+<p>Model językowy przygotuje 10 pytań technicznych, które najpewniej padną na rozmowie
+  o tę ofertę (na podstawie jej wymagań i braków w Twoim CV), z krótkimi wskazówkami do
+  odpowiedzi. Wlicza się do dziennego limitu ocen AI.</p>
+<button class="secondary"
+        hx-post="{{ url_for('start_interview_prep', cv_id=cv_id, offer_id=offer_id) }}"
+        hx-target="#interview-box" hx-swap="innerHTML" hx-disabled-elt="this">
+  🎯 Przygotuj pytania
+</button>

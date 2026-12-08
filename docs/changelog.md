@@ -2,6 +2,21 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Etap 6: przygotowanie do rozmowy
+
+- **Pytania na rozmowę:** na stronie oferty LLM generuje 10 prawdopodobnych pytań
+  technicznych z uzasadnieniem i wskazówkami. Bierze pod uwagę wymagania oferty i braki
+  w CV.
+- **Jak ocena AI:** zadanie w workerze (`prepare_interview`), polling HTMX, limit dzienny
+  rezerwowany z góry i zwalniany przy błędzie, deterministyczne `job_id`, cache
+  w `interview_preps` po hashu wejścia, metryki LLM pod `kind="interview"`.
+- **Fallback bez klucza:** `JOBRADAR_LLM_PROVIDER=fake` daje deterministyczne pytania
+  (testy, lokalnie).
+- **Poprawka braków:** tagi ofert spoza słownika (np. „API”, „Gerrit”) uznajemy za obecne
+  w CV, jeśli CV zawiera je jako całe słowo. Wcześniej „API” było „brakiem” w CV backend
+  developera. Dotyczy też strony „Braki w CV”.
+- **Sprawdzone na żywo:** Gemini wygenerował 10 pytań dla prawdziwej oferty.
+
 ## Etap 5: braki w CV i statystyki rynku
 
 - **Ekstrakcja technologii:**

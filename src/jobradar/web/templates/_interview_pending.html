@@ -1,0 +1,7 @@
+{# Waiting for the background job; one poll after 2 s, replaced by the response. #}
+<div class="pending"
+     hx-get="{{ url_for('poll_interview_prep', cv_id=cv_id, offer_id=offer_id) }}?job={{ job_id | urlencode }}&poll={{ poll }}"
+     hx-trigger="load delay:2s" hx-target="#interview-box" hx-swap="innerHTML">
+  <span aria-busy="true"></span>
+  <span>AI przygotowuje pytania…</span>
+</div>

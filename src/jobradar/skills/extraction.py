@@ -1,6 +1,7 @@
 """Canonical technologies of offers: dictionary first, the LLM only for unknown tags (cached)."""
 
 import logging
+import re
 import time
 from collections.abc import Iterable
 
@@ -11,14 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from jobradar.config import Settings
 from jobradar.llm.base import LLMError
 from jobradar.models import JobOffer, TechAlias
-from jobradar.observability.metrics import (
-    LLM_CALL_DURATION,
-    LLM_CALLS,
-    LLM_COST,
-    LLM_TOKENS,
-    llm_cost_usd,
+from jobradar.observability.metrics import LLM_CALL_DURATION, LLM_CALLS, record_llm_usage
+from jobradar.skills.dictionary import (
+    TECHNOLOGIES,
+    find_in_text,
+    is_not_technology,
+    normalize_tag,
 )
-from jobradar.skills.dictionary import find_in_text, is_not_technology, normalize_tag
 from jobradar.skills.normalizer import TagNormalizer
 
 logger = logging.getLogger(__name__)
@@ -69,16 +69,13 @@ async def resolve_unknown(
             LLM_CALL_DURATION.labels("normalize", normalizer.model).observe(
                 time.perf_counter() - started
             )
-        LLM_CALLS.labels("normalize", normalizer.model, "ok").inc()
-        LLM_TOKENS.labels(normalizer.model, "input").inc(answer.input_tokens or 0)
-        LLM_TOKENS.labels(normalizer.model, "output").inc(answer.output_tokens or 0)
-        LLM_COST.labels(normalizer.model).inc(
-            llm_cost_usd(
-                answer.input_tokens,
-                answer.output_tokens,
-                settings.llm_price_input_usd_per_mtok,
-                settings.llm_price_output_usd_per_mtok,
-            )
+        record_llm_usage(
+            "normalize",
+            normalizer.model,
+            answer.input_tokens,
+            answer.output_tokens,
+            settings.llm_price_input_usd_per_mtok,
+            settings.llm_price_output_usd_per_mtok,
         )
         rows = []
         for raw in batch:
@@ -142,3 +139,25 @@ async def reset_offer_skills(session: AsyncSession) -> int:
 def cv_skills(text: str) -> set[str]:
     """Technologies in a CV: the dictionary only (the CV is free text, not tags)."""
     return find_in_text(text)
+
+
+class CvSkills:
+    """Answers "does the CV mention this offer technology?".
+
+    Dictionary technologies are matched with their synonyms (k8s = Kubernetes). Offer tags
+    the dictionary does not know (kept as written, e.g. "API" or "Gerrit") fall back to a
+    case-insensitive whole-word search in the CV, so they are not reported as gaps when the
+    CV names them literally.
+    """
+
+    def __init__(self, text: str) -> None:
+        self._text = text
+        self._known = {s.lower() for s in cv_skills(text)}
+
+    def has(self, skill: str) -> bool:
+        if skill.lower() in self._known:
+            return True
+        if skill in TECHNOLOGIES:
+            return False
+        pattern = rf"(?<![\w+#.]){re.escape(skill)}(?![\w+#])"
+        return re.search(pattern, self._text, re.IGNORECASE) is not None

@@ -22,6 +22,7 @@ from jobradar.api.matches import get_match_scorer
 from jobradar.config import Settings, get_settings
 from jobradar.db.session import get_session
 from jobradar.llm import FakeMatchScorer, MatchScorer
+from jobradar.llm.interview import FakeQuestionGenerator, get_question_generator
 from jobradar.main import create_app
 from jobradar.queue import EnqueueResult, JobQueue, JobState, get_job_queue
 
@@ -162,6 +163,7 @@ async def client(
     app.dependency_overrides[get_session] = override_get_session
     app.dependency_overrides[get_job_queue] = override_get_job_queue
     app.dependency_overrides[get_match_scorer] = lambda: match_scorer
+    app.dependency_overrides[get_question_generator] = FakeQuestionGenerator
     app.dependency_overrides[get_settings] = lambda: app_settings
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
