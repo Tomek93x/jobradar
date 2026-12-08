@@ -28,9 +28,10 @@
 | src/jobradar/llm/fake.py                   |       22 |        1 |        0 |        0 |     95% |        74 |
 | src/jobradar/llm/gemini.py                 |       65 |        6 |       12 |        2 |     90% |33, 67-68, 77-78, 110 |
 | src/jobradar/llm/prompt.py                 |        6 |        0 |        0 |        0 |    100% |           |
-| src/jobradar/main.py                       |       59 |        9 |        4 |        0 |     86% |     33-42 |
+| src/jobradar/main.py                       |       61 |        9 |        4 |        0 |     86% |     34-43 |
 | src/jobradar/matching\_scale.py            |       14 |        1 |        6 |        1 |     90% |        36 |
-| src/jobradar/models/\_\_init\_\_.py        |       11 |        0 |        0 |        0 |    100% |           |
+| src/jobradar/models/\_\_init\_\_.py        |       12 |        0 |        0 |        0 |    100% |           |
+| src/jobradar/models/application.py         |       35 |        0 |        0 |        0 |    100% |           |
 | src/jobradar/models/company.py             |       10 |        0 |        0 |        0 |    100% |           |
 | src/jobradar/models/cv.py                  |       14 |        0 |        0 |        0 |    100% |           |
 | src/jobradar/models/exchange\_rate.py      |       11 |        0 |        0 |        0 |    100% |           |
@@ -64,6 +65,7 @@
 | src/jobradar/services/fx.py                |       79 |        1 |        8 |        0 |     99% |       113 |
 | src/jobradar/services/guests.py            |       42 |       12 |        6 |        1 |     65% |45-48, 52, 55-56, 58-66, 68, 77 |
 | src/jobradar/services/ingest.py            |      179 |       11 |       26 |        1 |     94% |124-\>exit, 290-292, 294, 300-301, 306-309, 330 |
+| src/jobradar/services/tracker.py           |       72 |        2 |       16 |        1 |     97% |  168, 174 |
 | src/jobradar/sources/\_\_init\_\_.py       |        0 |        0 |        0 |        0 |    100% |           |
 | src/jobradar/sources/adapters.py           |      146 |        3 |       58 |        7 |     95% |69-\>60, 86-87, 127-\>exit, 246-\>exit, 251-\>249, 253-\>246, 261 |
 | src/jobradar/sources/base.py               |       42 |        3 |        4 |        0 |     93% |74, 103, 107 |
@@ -74,10 +76,11 @@
 | src/jobradar/sources/registry.py           |       32 |        0 |        8 |        0 |    100% |           |
 | src/jobradar/sources/robots.py             |       62 |        0 |       28 |        1 |     99% |   63-\>43 |
 | src/jobradar/web/\_\_init\_\_.py           |        0 |        0 |        0 |        0 |    100% |           |
-| src/jobradar/web/routes.py                 |      206 |       48 |       38 |        0 |     71% |126-132, 157-158, 167-171, 197, 207, 223-224, 262-264, 284-286, 288-292, 294-299, 302-309, 330, 333-345, 426-427, 429-441, 523-525 |
-| src/jobradar/web/templating.py             |       45 |        1 |       14 |        1 |     97% |        63 |
+| src/jobradar/web/routes.py                 |      207 |       48 |       38 |        0 |     71% |127-133, 158-159, 168-172, 198, 208, 224-225, 264-266, 286-288, 290-294, 296-301, 304-311, 332, 335-347, 428-429, 431-443, 525-527 |
+| src/jobradar/web/templating.py             |       47 |        1 |       14 |        1 |     97% |        65 |
+| src/jobradar/web/tracker.py                |       77 |       22 |        8 |        1 |     66% |47-49, 58, 61, 69-70, 80-84, 102-103, 125, 141, 143-150, 162 |
 | src/jobradar/worker.py                     |       76 |       13 |        6 |        1 |     80% |35-41, 45-47, 99-\>101, 107-109 |
-| **TOTAL**                                  | **2817** |  **271** |  **530** |   **42** | **89%** |           |
+| **TOTAL**                                  | **3007** |  **295** |  **554** |   **44** | **89%** |           |
 
 
 ## Setup coverage badge
