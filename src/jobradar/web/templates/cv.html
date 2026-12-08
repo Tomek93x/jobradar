@@ -9,6 +9,7 @@
 <nav class="scope-toggle" aria-label="Które oferty">
   <a href="{{ url_for('cv_matches', cv_id=cv.id) }}?offers=real" {% if scope == "real" %}aria-current="true"{% endif %}>Tylko prawdziwe oferty</a>
   <a href="{{ url_for('cv_matches', cv_id=cv.id) }}?offers=all" {% if scope == "all" %}aria-current="true"{% endif %}>Wszystkie (z demo)</a>
+  <a href="{{ url_for('cv_gaps', cv_id=cv.id) }}?offers={{ scope }}" class="scope-extra">Braki w CV →</a>
 </nav>
 
 <details class="cv-card">

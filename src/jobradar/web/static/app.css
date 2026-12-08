@@ -163,3 +163,12 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
 .history { font-size: 0.9rem; }
 .tracked-tag { font-size: 0.8rem; white-space: nowrap; }
 @media (max-width: 768px) { .board { grid-template-columns: repeat(5, 80vw); } }
+
+/* Shares (CV gaps): one series, bar + value label; no legend needed */
+.share-table th[scope="row"] { font-weight: 600; }
+.share-table .bar-col { width: 50%; }
+.share-bar { display: inline-block; height: 0.6rem; width: calc(var(--share) * 0.8);
+  min-width: 2px; background: var(--jr-accent); border-radius: 0 4px 4px 0; vertical-align: middle; }
+.share-value { margin-left: 0.5rem; font-size: 0.85rem; }
+.tags-line .tech-tag { margin: 0 0.25rem 0.25rem 0; display: inline-block; }
+.scope-toggle a.scope-extra { border-style: dashed; margin-left: auto; }

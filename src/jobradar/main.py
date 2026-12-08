@@ -21,6 +21,7 @@ from jobradar.observability.instrumented import instrumented_scorer
 from jobradar.observability.logs import configure_logging
 from jobradar.observability.middleware import RequestContextMiddleware
 from jobradar.queue import ArqJobQueue
+from jobradar.web.insights import router as insights_router
 from jobradar.web.reports import router as reports_router
 from jobradar.web.routes import LoginRequiredError
 from jobradar.web.routes import router as web_router
@@ -81,6 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(web_router)
     app.include_router(tracker_router)
     app.include_router(reports_router)
+    app.include_router(insights_router)
     app.include_router(health_router)
     app.include_router(offers_router)
     app.include_router(matches_router)

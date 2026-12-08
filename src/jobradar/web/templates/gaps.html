@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Braki w CV · JobRadar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Braki w CV</h1>
+  <small class="muted">{{ cv.title }}</small>
+</div>
+<p><a href="{{ url_for('cv_matches', cv_id=cv.id) }}?offers={{ scope }}">← Dopasowane oferty</a></p>
+
+<nav class="scope-toggle" aria-label="Które oferty">
+  <a href="?offers=real" {% if scope == "real" %}aria-current="true"{% endif %}>Tylko prawdziwe oferty</a>
+  <a href="?offers=all" {% if scope == "all" %}aria-current="true"{% endif %}>Wszystkie (z demo)</a>
+</nav>
+
+{% if analysis is none %}
+  <article><p>Wektor CV jest jeszcze liczony. Odśwież stronę za chwilę.</p></article>
+{% elif not analysis.analysed %}
+  <article><p>Brak ofert z wyodrębnionymi technologiami. Worker przetwarza nowe oferty co godzinę
+    (ręcznie: <code>jobradar skills</code>).</p></article>
+{% else %}
+  <p>Technologie najczęstsze w <strong>{{ analysis.analysed }}</strong> ofertach najlepiej dopasowanych
+    do tego CV (z {{ top }} najbliższych), których <strong>nie ma w CV</strong>. Procent to udział ofert,
+    które ich wymagają lub wspominają.</p>
+
+  <h2>Czego brakuje</h2>
+  {% if analysis.missing %}
+  <table class="share-table">
+    <thead><tr><th scope="col">Technologia</th><th scope="col">Ofert</th><th scope="col" class="bar-col">Udział</th></tr></thead>
+    <tbody>
+      {% for s in analysis.missing %}
+        <tr>
+          <th scope="row">{{ s.name }}</th>
+          <td>{{ s.offers }}</td>
+          <td class="bar-col"><span class="share-bar" style="--share: {{ s.percent }}%"></span><span class="share-value">{{ s.percent }}%</span></td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+    <p>Twoje CV wymienia wszystkie częste technologie z tych ofert.</p>
+  {% endif %}
+
+  {% if analysis.present %}
+  <h2>Co już masz</h2>
+  <p class="tags-line">{% for s in analysis.present %}<span class="tech-tag">{{ s.name }} · {{ s.percent }}%</span>{% endfor %}</p>
+  {% endif %}
+  <p><small class="muted">Technologie w CV rozpoznaje słownik synonimów (np. „k8s” = Kubernetes).
+    Jeśli czegoś brakuje mimo że to umiesz, dopisz to do CV wprost.</small></p>
+{% endif %}
+{% endblock %}
