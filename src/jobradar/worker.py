@@ -27,6 +27,8 @@ from jobradar.services.fx import refresh_from_nbp
 from jobradar.services.guests import purge_expired_guest_data
 from jobradar.services.ingest import run_enabled_sources
 from jobradar.services.report import run_daily_reports
+from jobradar.skills.extraction import extract_offer_skills
+from jobradar.skills.normalizer import create_tag_normalizer
 
 logger = logging.getLogger(__name__)
 
@@ -40,12 +42,14 @@ async def startup(ctx: dict[str, Any]) -> None:
         start_http_server(settings.worker_metrics_port)
     ctx["provider"] = instrumented_embeddings(settings)
     ctx["scorer"] = instrumented_scorer(settings)
+    ctx["normalizer"] = create_tag_normalizer(settings)
     ctx["sessionmaker"] = get_sessionmaker()
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
     await ctx["provider"].aclose()
     await ctx["scorer"].aclose()
+    await ctx["normalizer"].aclose()
     await get_engine().dispose()
 
 
@@ -118,6 +122,16 @@ async def refresh_exchange_rates(ctx: dict[str, Any]) -> str:
         return (await refresh_from_nbp(session, get_settings())).value
 
 
+@instrument_job("extract_skills")
+async def extract_skills(ctx: dict[str, Any]) -> int:
+    """Canonical technologies of new/changed offers (dictionary; LLM for unknown tags)."""
+    total = 0
+    async with ctx["sessionmaker"]() as session:
+        while done := await extract_offer_skills(session, ctx["normalizer"], get_settings()):
+            total += done
+    return total
+
+
 @instrument_job("daily_report")
 async def daily_report(ctx: dict[str, Any]) -> int:
     """Once a day: new offers above each user's threshold + tracker follow-up reminders."""
@@ -139,6 +153,7 @@ class WorkerSettings:
         cron(fetch_offers, minute={5}, unique=True, timeout=1800),
         # NBP publishes table A around noon Warsaw time; cached for the day in the database.
         cron(refresh_exchange_rates, hour={11, 15}, minute={30}, run_at_startup=True, unique=True),
+        cron(extract_skills, minute={25}, run_at_startup=True, unique=True, timeout=1800),
         cron(daily_report, hour={get_settings().report_hour_utc}, minute={0}, unique=True),
     ]
     on_startup = startup

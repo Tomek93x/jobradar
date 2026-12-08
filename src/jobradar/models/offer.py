@@ -69,6 +69,9 @@ class JobOffer(TimestampMixin, Base):
     # "manual"/"seed", or the name of the job source that first reported the offer.
     source: Mapped[str] = mapped_column(String(40), default="manual", server_default="manual")
     technologies: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # Canonical technologies (dictionary + LLM fallback) from the tags, title and description;
+    # NULL = not extracted yet (new or changed offer). Used by "Braki w CV" and "Rynek".
+    skills: Mapped[list[str] | None] = mapped_column(JSONB)
     # Normalised company + title + city: the same offer on several portals is one record.
     fingerprint: Mapped[str | None] = mapped_column(String(64), index=True)
     # Hash of the fetched fields: an update is written (and re-embedded) only on change.

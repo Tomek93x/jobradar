@@ -79,6 +79,8 @@ async def create_offer(session: AsyncSession, data: dict[str, Any]) -> JobOffer:
 async def update_offer(session: AsyncSession, offer: JobOffer, changes: dict[str, Any]) -> JobOffer:
     for field, value in changes.items():
         setattr(offer, field, value)
+    if changes.keys() & {"title", "description", "technologies"}:
+        offer.skills = None  # re-extracted by the worker
     await session.commit()
     updated = await get_offer(session, offer.id)
     assert updated is not None

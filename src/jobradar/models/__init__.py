@@ -10,6 +10,7 @@ from jobradar.models.match import MatchResult
 from jobradar.models.offer import PUBLIC_SOURCES, JobOffer, WorkMode
 from jobradar.models.offer_link import OfferLink
 from jobradar.models.report import DailyReport
+from jobradar.models.tech_alias import TechAlias
 from jobradar.models.user import User
 from jobradar.models.vector import EMBEDDING_DIM
 
@@ -28,6 +29,7 @@ __all__ = [
     "LlmUsage",
     "MatchResult",
     "OfferLink",
+    "TechAlias",
     "User",
     "WorkMode",
 ]

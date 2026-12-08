@@ -108,6 +108,7 @@ def _apply(offer: JobOffer, fetched: FetchedOffer, digest: str) -> None:
     offer.valid_through = fetched.valid_through
     offer.content_hash = digest
     offer.embedding = None  # re-embedded by the worker
+    offer.skills = None  # re-extracted by the worker
 
 
 class Ingest:

@@ -19,6 +19,8 @@ from jobradar.queue import EMBED_CVS, EMBED_OFFERS, ArqJobQueue
 from jobradar.seed import load_seed_data, seed_database
 from jobradar.services.fx import latest_rates, refresh_from_nbp
 from jobradar.services.ingest import run_source
+from jobradar.skills.extraction import extract_offer_skills, reset_offer_skills
+from jobradar.skills.normalizer import create_tag_normalizer
 from jobradar.sources.registry import statuses
 
 
@@ -90,6 +92,22 @@ async def _rates() -> None:
     print(f"NBP table A: {status.value}; {len(rates)} currencies stored ({shown})")
 
 
+async def _skills(reset: bool) -> None:
+    settings = get_settings()
+    normalizer = create_tag_normalizer(settings)
+    total = 0
+    try:
+        async with get_sessionmaker()() as session:
+            if reset:
+                print(f"Cleared skills of {await reset_offer_skills(session)} offers")
+            while done := await extract_offer_skills(session, normalizer, settings):
+                total += done
+    finally:
+        await normalizer.aclose()
+        await get_engine().dispose()
+    print(f"Extracted technologies of {total} offers")
+
+
 def _list_sources() -> None:
     settings = get_settings()
     print(f"JOBRADAR_ENVIRONMENT={settings.environment}")
@@ -123,6 +141,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Ignore the minimum interval between runs (never a block after 403/429/CAPTCHA)",
     )
     commands.add_parser("rates", help="Refresh NBP exchange rates (at most once a day)")
+    skills = commands.add_parser("skills", help="Extract canonical technologies of offers")
+    skills.add_argument(
+        "--reset", action="store_true", help="Re-extract all offers (after a dictionary change)"
+    )
     return parser
 
 
@@ -134,6 +156,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         if args.reset:
             asyncio.run(_reset_embeddings())
         asyncio.run(_embed_sync() if args.sync else _embed_enqueue())
+    elif args.command == "skills":
+        asyncio.run(_skills(args.reset))
     elif args.command == "rates":
         asyncio.run(_rates())
     elif args.command == "fetch":
