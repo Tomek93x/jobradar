@@ -9,12 +9,12 @@ from arq.connections import RedisSettings
 
 from jobradar.config import get_settings
 from jobradar.db.session import get_engine, get_sessionmaker
-from jobradar.embeddings import create_embedding_provider
 from jobradar.embeddings.indexing import (
     embed_pending_cvs,
     embed_pending_offers,
     reset_embeddings,
 )
+from jobradar.observability.instrumented import instrumented_embeddings
 from jobradar.queue import EMBED_CVS, EMBED_OFFERS, ArqJobQueue
 from jobradar.seed import load_seed_data, seed_database
 from jobradar.services.fx import latest_rates, refresh_from_nbp
@@ -41,7 +41,7 @@ async def _reset_embeddings() -> None:
 
 
 async def _embed_sync() -> None:
-    provider = create_embedding_provider(get_settings())
+    provider = instrumented_embeddings(get_settings())
     try:
         async with get_sessionmaker()() as session:
             offers = await embed_pending_offers(session, provider)

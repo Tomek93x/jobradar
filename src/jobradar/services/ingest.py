@@ -28,6 +28,7 @@ from sqlalchemy.orm import selectinload
 
 from jobradar.config import Settings
 from jobradar.models import PUBLIC_SOURCES, Company, FetchRun, JobOffer, OfferLink
+from jobradar.observability.metrics import FETCH_OFFERS, FETCH_REQUESTS, FETCH_RUNS
 from jobradar.queue import EMBED_OFFERS, JobQueue
 from jobradar.sources.base import (
     BaseSource,
@@ -225,6 +226,14 @@ async def _skip_reason(
     return None
 
 
+def record_run_metrics(run: FetchRun) -> None:
+    FETCH_RUNS.labels(run.source, run.status).inc()
+    FETCH_REQUESTS.labels(run.source).inc(run.requests or 0)
+    for outcome in ("offers_seen", "created", "updated", "linked", "expired", "errors"):
+        count = getattr(run, outcome) or 0
+        FETCH_OFFERS.labels(run.source, outcome.removeprefix("offers_")).inc(count)
+
+
 async def run_source(
     session: AsyncSession,
     name: str,
@@ -251,6 +260,7 @@ async def run_source(
     if source is None or reason is not None:
         run.status, run.stop_reason, run.finished_at = "skipped", reason, now
         await session.commit()
+        record_run_metrics(run)
         logger.info("Source %s skipped: %s", name, reason)
         return run
     await session.commit()
@@ -305,6 +315,7 @@ async def run_source(
     await session.commit()
     if ingest.to_embed:
         await queue.enqueue(EMBED_OFFERS, sorted(set(ingest.to_embed)))
+    record_run_metrics(run)
     logger.info(
         "Source %s: %s (%s new, %s updated, %s linked, %s expired, %s errors)",
         name, run.status, run.created, run.updated, run.linked, run.expired, run.errors,

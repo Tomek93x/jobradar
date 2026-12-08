@@ -13,10 +13,13 @@ from starlette.middleware.sessions import SessionMiddleware
 from jobradar import __version__
 from jobradar.api.health import router as health_router
 from jobradar.api.matches import router as matches_router
+from jobradar.api.metrics import router as metrics_router
 from jobradar.api.offers import router as offers_router
 from jobradar.config import Settings, get_settings
 from jobradar.db.session import get_engine
-from jobradar.llm import create_match_scorer
+from jobradar.observability.instrumented import instrumented_scorer
+from jobradar.observability.logs import configure_logging
+from jobradar.observability.middleware import RequestContextMiddleware
 from jobradar.queue import ArqJobQueue
 from jobradar.web.routes import LoginRequiredError
 from jobradar.web.routes import router as web_router
@@ -30,7 +33,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     redis = await create_pool(RedisSettings.from_dsn(settings.redis_url))
     app.state.job_queue = ArqJobQueue(redis)
-    app.state.match_scorer = create_match_scorer(settings)
+    app.state.match_scorer = instrumented_scorer(settings)
     try:
         yield
     finally:
@@ -41,6 +44,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
+    configure_logging(settings.log_format, settings.log_level)
     app = FastAPI(title=settings.app_name, version=__version__, lifespan=lifespan)
 
     if settings.session_secret is None:
@@ -60,6 +64,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         same_site="lax",  # cookie not sent on cross-site POSTs: basic CSRF protection
         https_only=settings.session_https_only,
     )
+    # Outermost: the request id is set before anything else runs or logs.
+    app.add_middleware(RequestContextMiddleware)
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
     async def redirect_to_landing(request: Request, exc: Exception) -> Response:
@@ -74,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health_router)
     app.include_router(offers_router)
     app.include_router(matches_router)
+    app.include_router(metrics_router)
     return app
 
 

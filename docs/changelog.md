@@ -2,6 +2,20 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Etap 2: monitoring
+
+- **Metryki Prometheus:** czas odpowiedzi endpointów, liczba i czas zadań workera,
+  wywołania LLM i embeddingów, tokeny, szacowany koszt oraz wyniki pobierania ofert per
+  źródło. API wystawia `/metrics` (opcjonalnie za tokenem), worker własny port 9101.
+- **Instrumentacja przez wrappery** (`InstrumentedScorer`, `InstrumentedEmbeddingProvider`,
+  `@instrument_job`), bez zmian w kodzie dostawców.
+- **Etykieta zadania to `task`:** `job` jest zajęte przez Prometheusa.
+- **Logi JSON z `request_id`** (nagłówek `X-Request-ID`). Middleware loguje każde zapytanie
+  z czasem, a dostęp uvicorna jest wyłączony, żeby wpisy się nie dublowały.
+- **Profil `monitoring` w Compose:** Prometheus i Grafana z dashboardem provisionowanym
+  z repo. Konfiguracja Prometheusa jest montowana jako katalog, bo pojedynczy plik nie
+  montuje się niezawodnie w Docker Desktop.
+
 ## Etap 1: CI
 
 - **Workflow GitHub Actions** z trzema zadaniami:

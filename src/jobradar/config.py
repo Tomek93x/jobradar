@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     # Demo accounts are shared, so their LLM quota is counted per client IP instead.
     llm_daily_limit_per_ip: int = 20
     llm_max_concurrency: int = 4
+    # USD per million tokens, for the estimated-cost metric (gemini-2.5-flash list prices).
+    llm_price_input_usd_per_mtok: float = 0.30
+    llm_price_output_usd_per_mtok: float = 2.50
 
     # Guests (visitors who upload their own CV): data is deleted after this many hours,
     # and one IP may upload this many CVs per rolling 24 hours (each costs an embedding call).
@@ -64,6 +67,14 @@ class Settings(BaseSettings):
     # gemini-embedding-001, where unrelated job texts score ~0.70 and near-duplicates ~0.90.
     similarity_scale_low: float = 0.70
     similarity_scale_high: float = 0.90
+
+    # Logs: "json" (one object per line, with request_id) or "text" for reading by eye.
+    log_format: Literal["json", "text"] = "json"
+    log_level: str = "INFO"
+    # /metrics requires `Authorization: Bearer <token>` when set (set it in production).
+    metrics_token: SecretStr | None = None
+    # The worker serves its own /metrics on this port (0 disables).
+    worker_metrics_port: int = 9101
 
 
 @lru_cache

@@ -8,12 +8,18 @@ from arq import Retry
 from arq.connections import RedisSettings
 from arq.cron import CronJob, cron
 from arq.worker import Function, func
+from prometheus_client import start_http_server
 
 from jobradar.config import get_settings
 from jobradar.db.session import get_engine, get_sessionmaker
-from jobradar.embeddings import EmbeddingError, create_embedding_provider
+from jobradar.embeddings import EmbeddingError
 from jobradar.embeddings.indexing import embed_pending_cvs, embed_pending_offers
-from jobradar.llm import create_match_scorer
+from jobradar.observability.instrumented import (
+    instrument_job,
+    instrumented_embeddings,
+    instrumented_scorer,
+)
+from jobradar.observability.logs import configure_logging
 from jobradar.queue import ASSESS_MATCH, EMBED_CVS, EMBED_OFFERS, ArqJobQueue
 from jobradar.services.assessment import assess_pair
 from jobradar.services.fx import refresh_from_nbp
@@ -27,8 +33,11 @@ RETRY_BASE_DELAY_SECONDS = 15
 
 async def startup(ctx: dict[str, Any]) -> None:
     settings = get_settings()
-    ctx["provider"] = create_embedding_provider(settings)
-    ctx["scorer"] = create_match_scorer(settings)
+    configure_logging(settings.log_format, settings.log_level)
+    if settings.worker_metrics_port:
+        start_http_server(settings.worker_metrics_port)
+    ctx["provider"] = instrumented_embeddings(settings)
+    ctx["scorer"] = instrumented_scorer(settings)
     ctx["sessionmaker"] = get_sessionmaker()
 
 
@@ -50,16 +59,19 @@ async def _run(ctx: dict[str, Any], embed: Any, ids: Sequence[int] | None) -> in
         raise
 
 
+@instrument_job(EMBED_OFFERS)
 async def embed_offers(ctx: dict[str, Any], offer_ids: list[int] | None = None) -> int:
     """Embed offers without a vector; `offer_ids=None` means all of them."""
     return await _run(ctx, embed_pending_offers, offer_ids)
 
 
+@instrument_job(EMBED_CVS)
 async def embed_cvs(ctx: dict[str, Any], cv_ids: list[int] | None = None) -> int:
     """Embed CVs without a vector; `cv_ids=None` means all of them."""
     return await _run(ctx, embed_pending_cvs, cv_ids)
 
 
+@instrument_job(ASSESS_MATCH)
 async def assess_match(
     ctx: dict[str, Any], cv_id: int, offer_id: int, reservation_id: int
 ) -> int | None:
@@ -79,6 +91,7 @@ async def assess_match(
         return match.llm_score if match is not None else None
 
 
+@instrument_job("purge_guests")
 async def purge_guests(ctx: dict[str, Any]) -> int:
     """GDPR: delete guest CVs past their 24 h lifetime and per-IP usage older than 24 h."""
     async with ctx["sessionmaker"]() as session:
@@ -88,6 +101,7 @@ async def purge_guests(ctx: dict[str, Any]) -> int:
     return stats.guests
 
 
+@instrument_job("fetch_offers")
 async def fetch_offers(ctx: dict[str, Any]) -> int:
     """Hourly: run every enabled job source (scrapers only with JOBRADAR_ENVIRONMENT=local)."""
     async with ctx["sessionmaker"]() as session:
@@ -95,6 +109,7 @@ async def fetch_offers(ctx: dict[str, Any]) -> int:
     return sum(run.created for run in runs)
 
 
+@instrument_job("refresh_exchange_rates")
 async def refresh_exchange_rates(ctx: dict[str, Any]) -> str:
     """Daily NBP table A (salaries in PLN); on failure the last stored rates stay in use."""
     async with ctx["sessionmaker"]() as session:

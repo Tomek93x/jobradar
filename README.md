@@ -94,6 +94,26 @@ mypy src tests migrations
 - **obraz Dockera:** budowany przy każdym PR, a po zielonym lint i testach na `main`
   wypychany do GHCR jako `ghcr.io/tomek93x/jobradar:latest` i `:sha-…`.
 
+## Monitoring
+- **Metryki Prometheus:** API wystawia `/metrics`, a worker (osobny proces) port `9101`.
+  Mierzone są:
+  - czas odpowiedzi per szablon trasy i status (`jobradar_http_request_duration_seconds`);
+  - liczba i czas zadań workera per wynik (`jobradar_worker_jobs_total{task,status}`);
+  - wywołania LLM i embeddingów, tokeny oraz szacowany koszt w USD (ceny z
+    `JOBRADAR_LLM_PRICE_*`);
+  - wyniki pobierania ofert per źródło (uruchomienia, nowe, zmienione, wygasłe oferty,
+    zapytania).
+
+  W produkcji ustaw `JOBRADAR_METRICS_TOKEN`; Prometheus wysyła go wtedy jako bearer token.
+- **Logi:** JSON, jeden obiekt na linię. Każdy wpis w trakcie zapytania ma `request_id`,
+  odsyłany też w nagłówku `X-Request-ID`; bezpieczny identyfikator od klienta jest
+  przejmowany. Do czytania na oko: `JOBRADAR_LOG_FORMAT=text`.
+- **Prometheus i Grafana:** `docker compose --profile monitoring up -d`. Prometheus działa na
+  :9090, a Grafana na :3000 z gotowym dashboardem „JobRadar” (podgląd bez logowania; admin:
+  `JOBRADAR_GRAFANA_PASSWORD`, domyślnie `admin`). Dashboard generuje
+  `scripts/build_dashboard.py`, a test pilnuje, żeby plik był aktualny i używał tylko
+  istniejących metryk.
+
 ## Embeddingi
 - Dostawca wybierany zmienną `JOBRADAR_EMBEDDING_PROVIDER`:
   - `fake` (domyślny) to deterministyczne wektory liczone lokalnie (hashing trick). Nie potrzebuje

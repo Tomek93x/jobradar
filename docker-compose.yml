@@ -21,6 +21,8 @@ x-app-environment: &app-environment
   JOBRADAR_SESSION_SECRET: ${JOBRADAR_SESSION_SECRET:-}
   JOBRADAR_SESSION_HTTPS_ONLY: ${JOBRADAR_SESSION_HTTPS_ONLY:-false}
   JOBRADAR_ADMIN_API_TOKEN: ${JOBRADAR_ADMIN_API_TOKEN:-}
+  JOBRADAR_LOG_FORMAT: ${JOBRADAR_LOG_FORMAT:-json}
+  JOBRADAR_METRICS_TOKEN: ${JOBRADAR_METRICS_TOKEN:-}
 
 services:
   api:
@@ -72,5 +74,37 @@ services:
       timeout: 3s
       retries: 10
 
+  # `docker compose --profile monitoring up -d`: Prometheus :9090, Grafana :3000.
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    profiles: [monitoring]
+    # A directory, not a single file: file bind mounts are unreliable on Docker Desktop.
+    command: ["--config.file=/etc/prometheus/jobradar/prometheus.yml", "--storage.tsdb.path=/prometheus"]
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus/jobradar:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on: [api, worker]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    profiles: [monitoring]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${JOBRADAR_GRAFANA_PASSWORD:-admin}
+      # Local only: the dashboard opens without logging in (read-only).
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/jobradar.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on: [prometheus]
+
 volumes:
   postgres_data:
+  prometheus_data:
+  grafana_data:
