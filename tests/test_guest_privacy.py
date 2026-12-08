@@ -189,7 +189,7 @@ async def test_purge_forgets_ip_addresses_after_the_quota_window(
 async def test_worker_runs_the_purge_every_15_minutes(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
-    (job,) = worker.WorkerSettings.cron_jobs
+    job = next(j for j in worker.WorkerSettings.cron_jobs if j.name == "cron:purge_guests")
     assert job.name == "cron:purge_guests"
     assert job.minute == {0, 15, 30, 45} and job.run_at_startup and job.unique
 

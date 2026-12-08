@@ -50,3 +50,19 @@ Korzystasz z tych danych na własną odpowiedzialność, prywatnie i lokalnie.
 - **Dane:** tytuł, firma, lokalizacja, tryb pracy, widełki, waluta, technologie, poziom,
   data, linki do oryginałów. Opis jest zapisywany tylko do embeddingów i nie jest pokazywany
   w UI ani zwracany przez API.
+- **Uruchamianie:** zadanie arq `fetch_offers` co godzinę (minuta 5) uruchamia po kolei źródła
+  z `JOBRADAR_FETCH_SOURCES`. Ręcznie: `jobradar fetch --list` pokazuje stan źródeł,
+  a `jobradar fetch --source nofluffjobs` uruchamia jedno. `--force` pomija minimalny odstęp
+  między uruchomieniami, ale nigdy nie pomija blokady po 403/429/CAPTCHA.
+- **Zapis:**
+  - znany link odświeża `last_seen_at`; zmiana treści nadpisuje ofertę i zleca nowy embedding;
+  - ta sama oferta z innego portalu (ten sam odcisk firma + tytuł + miasto, bez formy prawnej
+    i polskich znaków) dostaje tylko kolejny link w `offer_links`;
+  - nowa oferta to nowy rekord.
+- **Odświeżanie:** znane oferty potwierdzone w ostatnich 24 h nie są pobierane ponownie, tylko
+  oznaczane jako nadal widoczne. Dzięki temu limit zapytań idzie na nowe oferty.
+- **Wygasanie:** oferta, której nie widać na żadnym portalu od 3 dni albo której minął
+  `validThrough`, dostaje `expired_at` i wypada z dopasowań. Gdy pojawi się znowu, wraca.
+- **Historia:** każde uruchomienie, także pominięte, trafia do `fetch_runs` ze statusem
+  (`ok`, `stopped`, `error`, `skipped`), powodem i licznikami (zapytania, widziane, nowe,
+  zmienione, podlinkowane, wygasłe, błędy).

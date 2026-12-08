@@ -14,9 +14,10 @@ from jobradar.db.session import get_engine, get_sessionmaker
 from jobradar.embeddings import EmbeddingError, create_embedding_provider
 from jobradar.embeddings.indexing import embed_pending_cvs, embed_pending_offers
 from jobradar.llm import create_match_scorer
-from jobradar.queue import ASSESS_MATCH, EMBED_CVS, EMBED_OFFERS
+from jobradar.queue import ASSESS_MATCH, EMBED_CVS, EMBED_OFFERS, ArqJobQueue
 from jobradar.services.assessment import assess_pair
 from jobradar.services.guests import purge_expired_guest_data
+from jobradar.services.ingest import run_enabled_sources
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +87,13 @@ async def purge_guests(ctx: dict[str, Any]) -> int:
     return stats.guests
 
 
+async def fetch_offers(ctx: dict[str, Any]) -> int:
+    """Hourly: run every enabled job source (scrapers only with JOBRADAR_ENVIRONMENT=local)."""
+    async with ctx["sessionmaker"]() as session:
+        runs = await run_enabled_sources(session, get_settings(), ArqJobQueue(ctx["redis"]))
+    return sum(run.created for run in runs)
+
+
 class WorkerSettings:
     functions: ClassVar[list[Function]] = [
         func(embed_offers, name=EMBED_OFFERS),
@@ -94,7 +102,9 @@ class WorkerSettings:
     ]
     # Every 15 minutes (and at startup): a guest CV lives at most 24 h + 15 min.
     cron_jobs: ClassVar[list[CronJob]] = [
-        cron(purge_guests, minute=set(range(0, 60, 15)), run_at_startup=True, unique=True)
+        cron(purge_guests, minute=set(range(0, 60, 15)), run_at_startup=True, unique=True),
+        # Hourly, one source after another (with polite delays this takes a few minutes).
+        cron(fetch_offers, minute={5}, unique=True, timeout=1800),
     ]
     on_startup = startup
     on_shutdown = shutdown

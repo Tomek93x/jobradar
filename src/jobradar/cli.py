@@ -15,8 +15,10 @@ from jobradar.embeddings.indexing import (
     embed_pending_offers,
     reset_embeddings,
 )
-from jobradar.queue import EMBED_CVS, EMBED_OFFERS
+from jobradar.queue import EMBED_CVS, EMBED_OFFERS, ArqJobQueue
 from jobradar.seed import load_seed_data, seed_database
+from jobradar.services.ingest import run_source
+from jobradar.sources.registry import statuses
 
 
 async def _seed() -> None:
@@ -59,6 +61,32 @@ async def _embed_enqueue() -> None:
     print("Enqueued embedding jobs for all offers and CVs without a vector")
 
 
+async def _fetch(source: str, force: bool) -> None:
+    settings = get_settings()
+    redis = await create_pool(RedisSettings.from_dsn(settings.redis_url))
+    try:
+        async with get_sessionmaker()() as session:
+            run = await run_source(session, source, settings, ArqJobQueue(redis), force=force)
+    finally:
+        await redis.aclose()
+        await get_engine().dispose()
+    print(
+        f"{source}: {run.status}"
+        + (f" ({run.stop_reason})" if run.stop_reason else "")
+        + f"; requests {run.requests}, seen {run.offers_seen}, new {run.created},"
+        f" updated {run.updated}, linked {run.linked}, expired {run.expired}, errors {run.errors}"
+    )
+
+
+def _list_sources() -> None:
+    settings = get_settings()
+    print(f"JOBRADAR_ENVIRONMENT={settings.environment}")
+    for status in statuses(settings):
+        state = "available" if status.available else f"unavailable: {status.reason}"
+        enabled = "enabled " if status.enabled else "disabled"
+        print(f"  {status.info.name:<12} {status.info.kind.value:<6} {enabled} {state}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="jobradar", description="JobRadar management commands")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -74,6 +102,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Clear ALL stored vectors first (after changing provider or model)",
     )
+    fetch = commands.add_parser("fetch", help="Fetch job offers from one source now")
+    fetch.add_argument("--source", help="Source name, e.g. nofluffjobs (see --list)")
+    fetch.add_argument("--list", action="store_true", help="Show sources and their status")
+    fetch.add_argument(
+        "--force",
+        action="store_true",
+        help="Ignore the minimum interval between runs (never a block after 403/429/CAPTCHA)",
+    )
     return parser
 
 
@@ -85,6 +121,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         if args.reset:
             asyncio.run(_reset_embeddings())
         asyncio.run(_embed_sync() if args.sync else _embed_enqueue())
+    elif args.command == "fetch":
+        if args.list or not args.source:
+            _list_sources()
+        else:
+            asyncio.run(_fetch(args.source.lower(), args.force))
 
 
 if __name__ == "__main__":

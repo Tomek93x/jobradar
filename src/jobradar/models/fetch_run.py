@@ -25,5 +25,6 @@ class FetchRun(Base):
     updated: Mapped[int] = mapped_column(Integer, default=0)
     linked: Mapped[int] = mapped_column(Integer, default=0)  # duplicates from other portals
     errors: Mapped[int] = mapped_column(Integer, default=0)
+    expired: Mapped[int] = mapped_column(Integer, default=0)  # offers marked as gone
     # A blocked source (403/429/CAPTCHA) is not run again before this moment.
     disabled_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
