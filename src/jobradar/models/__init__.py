@@ -2,19 +2,24 @@
 
 from jobradar.models.company import Company
 from jobradar.models.cv import CV
+from jobradar.models.fetch_run import FetchRun
 from jobradar.models.llm_usage import LlmUsage
 from jobradar.models.match import MatchResult
-from jobradar.models.offer import JobOffer, WorkMode
+from jobradar.models.offer import PUBLIC_SOURCES, JobOffer, WorkMode
+from jobradar.models.offer_link import OfferLink
 from jobradar.models.user import User
 from jobradar.models.vector import EMBEDDING_DIM
 
 __all__ = [
     "CV",
     "EMBEDDING_DIM",
+    "PUBLIC_SOURCES",
     "Company",
+    "FetchRun",
     "JobOffer",
     "LlmUsage",
     "MatchResult",
+    "OfferLink",
     "User",
     "WorkMode",
 ]

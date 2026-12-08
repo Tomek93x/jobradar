@@ -37,7 +37,7 @@ async def top_offers_for_cv(
     query = (
         select(JobOffer, (1 - distance).label("similarity"))
         .options(joinedload(JobOffer.company))
-        .where(JobOffer.embedding.is_not(None))
+        .where(JobOffer.embedding.is_not(None), JobOffer.expired_at.is_(None))
         .order_by(distance, JobOffer.id)
         .limit(limit)
     )

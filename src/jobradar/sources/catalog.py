@@ -1,0 +1,63 @@
+"""Every known job source with its type and availability (see docs/sources.md)."""
+
+from dataclasses import dataclass
+from enum import StrEnum
+
+
+class SourceKind(StrEnum):
+    PORTAL = "portal"  # web pages: scraper, local use only
+    API = "api"  # official API: allowed everywhere
+
+
+@dataclass(frozen=True)
+class SourceInfo:
+    name: str
+    label: str
+    kind: SourceKind
+    homepage: str
+    # None if an adapter exists; otherwise why the source cannot be used.
+    unavailable_reason: str | None = None
+    # Not verified against the live site yet: off unless enabled explicitly in .env.
+    experimental: bool = False
+
+
+CLOUDFLARE = (
+    "Portal odpowiada 403 i wyzwaniem Cloudflare na zapytania uczciwego klienta; dostęp "
+    "wymagałby obejścia zabezpieczeń, czego nie robimy."
+)
+
+CATALOG: dict[str, SourceInfo] = {
+    info.name: info
+    for info in (
+        SourceInfo("nofluffjobs", "No Fluff Jobs", SourceKind.PORTAL, "https://nofluffjobs.com"),
+        SourceInfo(
+            "justjoinit",
+            "Just Join IT",
+            SourceKind.PORTAL,
+            "https://justjoin.it",
+            experimental=True,
+        ),
+        SourceInfo(
+            "rocketjobs",
+            "RocketJobs",
+            SourceKind.PORTAL,
+            "https://rocketjobs.pl",
+            experimental=True,
+        ),
+        SourceInfo("pracuj", "Pracuj.pl", SourceKind.PORTAL, "https://www.pracuj.pl", CLOUDFLARE),
+        SourceInfo(
+            "theprotocol", "theprotocol.it", SourceKind.PORTAL, "https://theprotocol.it", CLOUDFLARE
+        ),
+        SourceInfo(
+            "bulldogjob", "Bulldogjob", SourceKind.PORTAL, "https://bulldogjob.pl", CLOUDFLARE
+        ),
+        SourceInfo("arbeitnow", "Arbeitnow", SourceKind.API, "https://www.arbeitnow.com"),
+        SourceInfo("remotive", "Remotive", SourceKind.API, "https://remotive.com"),
+        SourceInfo("adzuna", "Adzuna", SourceKind.API, "https://www.adzuna.pl"),
+    )
+}
+
+
+def source_label(name: str) -> str:
+    info = CATALOG.get(name)
+    return info.label if info else name

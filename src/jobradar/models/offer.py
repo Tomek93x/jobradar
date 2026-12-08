@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from jobradar.db.base import Base, TimestampMixin
@@ -11,6 +12,11 @@ from jobradar.models.vector import embedding_column_type
 if TYPE_CHECKING:
     from jobradar.models.company import Company
     from jobradar.models.match import MatchResult
+    from jobradar.models.offer_link import OfferLink
+
+# Offers entered by hand or loaded from the seed; everything else was fetched from a job
+# source, and its full description must never be shown publicly (only used for embeddings).
+PUBLIC_SOURCES = frozenset({"manual", "seed"})
 
 
 class WorkMode(enum.StrEnum):
@@ -63,7 +69,30 @@ class JobOffer(TimestampMixin, Base):
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     embedding: Mapped[list[float] | None] = mapped_column(embedding_column_type(), nullable=True)
 
+    # --- fetched offers (job sources) ---
+    # "manual"/"seed", or the name of the job source that first reported the offer.
+    source: Mapped[str] = mapped_column(String(40), default="manual", server_default="manual")
+    technologies: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # Normalised company + title + city: the same offer on several portals is one record.
+    fingerprint: Mapped[str | None] = mapped_column(String(64), index=True)
+    # Hash of the fetched fields: an update is written (and re-embedded) only on change.
+    content_hash: Mapped[str | None] = mapped_column(String(64))
+    valid_through: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set when the offer disappeared from its sources; expired offers are not matched.
+    expired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
     company: Mapped["Company"] = relationship(back_populates="offers")
     matches: Mapped[list["MatchResult"]] = relationship(
         back_populates="offer", cascade="all, delete-orphan", passive_deletes=True
     )
+    links: Mapped[list["OfferLink"]] = relationship(
+        back_populates="offer",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="OfferLink.id",
+    )
+
+    @property
+    def description_is_public(self) -> bool:
+        return self.source in PUBLIC_SOURCES

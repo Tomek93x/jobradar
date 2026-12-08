@@ -30,7 +30,7 @@ from jobradar.cv_input import (
 from jobradar.db.session import get_session
 from jobradar.llm import MatchScorer
 from jobradar.matching_scale import match_level, match_percent
-from jobradar.models import CV, JobOffer, User
+from jobradar.models import CV, JobOffer, OfferLink, User
 from jobradar.queue import ASSESS_MATCH, EMBED_CVS, JobQueue, get_job_queue
 from jobradar.repositories import offers as offers_repo
 from jobradar.repositories.matching import similarity_for_offer, top_offers_for_cv
@@ -182,6 +182,11 @@ async def offer_detail(
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Offer not found")
     similarity = await similarity_for_offer(session, cv.id, offer.id)
     assessment = (await current_assessments(session, scorer.model, cv, [offer])).get(offer.id)
+    links = (
+        await session.execute(
+            select(OfferLink).where(OfferLink.offer_id == offer.id).order_by(OfferLink.id)
+        )
+    ).scalars()
     quota = await get_quota(session, quota_subject_for(current, client_ip(request), settings))
     return render(
         request,
@@ -192,6 +197,7 @@ async def offer_detail(
         match=scale(similarity, settings) if similarity is not None else None,
         assessment=assessment,
         quota=quota,
+        links=list(links),
     )
 
 

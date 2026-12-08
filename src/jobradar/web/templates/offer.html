@@ -23,8 +23,21 @@
     {% if salary %}<li>💰 {{ salary }}</li>{% endif %}
   </ul>
 
-  <h2>Opis</h2>
-  <p class="offer-description">{{ offer.description }}</p>
+  {% if offer.technologies %}
+    <ul class="tags">{% for tech in offer.technologies %}<li>{{ tech }}</li>{% endfor %}</ul>
+  {% endif %}
+
+  {% if offer.description_is_public %}
+    <h2>Opis</h2>
+    <p class="offer-description">{{ offer.description }}</p>
+  {% else %}
+    <p class="muted">Oferta pobrana z portalu: pełny opis jest dostępny w oryginale.</p>
+  {% endif %}
+  {% if links %}
+    <p>{% for link in links %}<a href="{{ link.url }}" target="_blank" rel="noopener nofollow"
+      role="button" class="secondary outline btn-sm">Zobacz na {{ source_label(link.source) }} ↗</a> {% endfor %}</p>
+  {% endif %}
+  {% if offer.expired_at %}<p><mark>Oferta wygasła.</mark></p>{% endif %}
 </article>
 
 <section id="assessment-section">

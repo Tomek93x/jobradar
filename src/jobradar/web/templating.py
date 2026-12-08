@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi.templating import Jinja2Templates
 
 from jobradar import __version__
+from jobradar.sources.catalog import source_label
 
 WEB_DIR = Path(__file__).parent
 STATIC_DIR = WEB_DIR / "static"
@@ -34,6 +35,7 @@ def format_salary(
 WORK_MODE_LABELS = {"remote": "zdalnie", "hybrid": "hybrydowo", "onsite": "stacjonarnie"}
 
 templates.env.globals["format_salary"] = format_salary
+templates.env.globals["source_label"] = source_label
 templates.env.globals["work_mode_label"] = lambda mode: WORK_MODE_LABELS.get(str(mode), str(mode))
 
 

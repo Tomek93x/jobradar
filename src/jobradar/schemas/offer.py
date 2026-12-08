@@ -3,7 +3,7 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
-from jobradar.models import WorkMode
+from jobradar.models import PUBLIC_SOURCES, WorkMode
 
 Title = Annotated[str, Field(min_length=1, max_length=200)]
 Salary = Annotated[int, Field(ge=0)]
@@ -71,7 +71,8 @@ class OfferRead(BaseModel):
     id: int
     company: CompanyRead
     title: str
-    description: str
+    # None for offers fetched from job sources: their text is used only for embeddings.
+    description: str | None
     location: str | None
     work_mode: WorkMode
     seniority: str | None
@@ -80,8 +81,17 @@ class OfferRead(BaseModel):
     salary_currency: str | None
     source_url: str | None
     published_at: datetime | None
+    source: str
+    technologies: list[str]
+    expired_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+    @model_validator(mode="after")
+    def _hide_fetched_description(self) -> Self:
+        if self.source not in PUBLIC_SOURCES:
+            self.description = None
+        return self
 
 
 class OfferPage(BaseModel):
