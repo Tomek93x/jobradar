@@ -359,3 +359,31 @@ def test_worker_fetches_hourly_and_cli_has_fetch_command() -> None:
     assert fetch_job.minute == {5} and fetch_job.unique
     args = build_parser().parse_args(["fetch", "--source", "nofluffjobs", "--force"])
     assert (args.command, args.source, args.force) == ("fetch", "nofluffjobs", True)
+
+
+@pytest.mark.parametrize(
+    ("name", "host"), [("justjoinit", "justjoin.it"), ("rocketjobs", "rocketjobs.pl")]
+)
+async def test_sitemap_redirect_to_a_host_refusing_robots_txt_stops_the_portal(
+    db_session: AsyncSession, job_queue: FakeJobQueue, local: Settings, name: str, host: str
+) -> None:
+    """Live run 2026-12-08: both sitemaps redirect to public.justjoin.com, which answers 403
+    already for robots.txt. That is a block: stop after 3 requests, disabled until midnight."""
+    local.fetch_sources = name
+    target = "https://public.justjoin.com/sitemaps/active-jobs.xml"
+    site = Site(
+        {
+            f"{host}/robots.txt": fixture(f"robots/{name}.txt"),
+            f"{host}/sitemaps/active-jobs.xml": httpx.Response(301, headers={"location": target}),
+            "public.justjoin.com/robots.txt": httpx.Response(403, text="Forbidden"),
+        }
+    )
+
+    run = await run_source(
+        db_session, name, local, job_queue, client_factory=factory(site), now=NOW
+    )
+
+    assert run.status == "stopped" and run.requests == 3
+    assert "HTTP 403 z https://public.justjoin.com/robots.txt" in (run.stop_reason or "")
+    assert run.disabled_until == datetime(2026, 12, 8, 23, 0, tzinfo=UTC)
+    assert "public.justjoin.com/sitemaps/active-jobs.xml" not in site.paths  # never fetched
