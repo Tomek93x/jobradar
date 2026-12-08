@@ -1,20 +1,52 @@
-# Źródła ofert: wyniki rozpoznania (2026-12-08)
+# Źródła ofert pracy
 
-Status: **rozpoznanie wstępne, adaptery jeszcze nie są napisane.** Wszystkie sprawdzenia
-wykonano pojedynczymi zapytaniami z przerwą 5 s, z uczciwym User-Agentem, bez cookies
-i bez logowania.
+Pobieranie prawdziwych ofert służy **wyłącznie prywatnemu, lokalnemu użytkowi** właściciela
+repozytorium. Publiczne demo działa na fikcyjnej bazie z seeda. Obowiązkowe zasady są
+w `CLAUDE.md` (sekcja „Zasady pobierania ofert”).
 
-| Źródło | robots.txt (strony ofert) | Wynik próby | Wstępna decyzja |
+## Stan źródeł (sprawdzono 2026-12-08)
+Sprawdzenia wykonano pojedynczymi zapytaniami z przerwą 5 s, z uczciwym User-Agentem, bez
+cookies i bez logowania.
+
+### Portale (scrapery, tylko `JOBRADAR_ENVIRONMENT=local`)
+| Źródło | robots.txt (strony ofert) | Próba | Stan adaptera |
 |---|---|---|---|
-| Pracuj.pl | `Allow: /`, `Content-Signal: search=yes, ai-train=no` | 403, wyzwanie Cloudflare | niedostępne (nie obchodzimy zabezpieczeń) |
-| theprotocol.it | `Allow: /`, jak wyżej | 403, wyzwanie Cloudflare | niedostępne (jak wyżej) |
-| Bulldogjob | strony `/companies/jobs/*` dozwolone | sitemap: 403, Cloudflare | niedostępne (jak wyżej) |
-| No Fluff Jobs | `/pl/job/*` dozwolone, `/api/` zabronione | 200, strona oferty zawiera JSON-LD `JobPosting` | możliwe: parser JSON-LD |
-| Just Join IT | strony ofert dozwolone, `/api/` i całe `api.justjoin.it` zabronione | sitemap przekierowuje do `public.justjoin.com`, 215 B (do sprawdzenia) | do sprawdzenia |
-| RocketJobs | jak Just Join IT (ta sama platforma), portal głównie nie-IT | jak wyżej | do sprawdzenia |
-| Arbeitnow (API) | `Disallow:` puste, czyli wszystko dozwolone | nie testowano | możliwe |
-| Remotive (API) | `Disallow: /api/*` | nie testowano | do decyzji: robots.txt zabrania ścieżki API |
-| Adzuna (API) | `api.adzuna.com`: `Disallow: /` | nie testowano, wymaga klucza | do decyzji: robots.txt zabrania, API wymaga klucza |
+| **No Fluff Jobs** | `/pl/job/*` i listy kategorii dozwolone; `/api/`, `/posting/` zabronione | 200, oferta zawiera JSON-LD `JobPosting` | **działa**: listy kategorii IT → strony ofert → JSON-LD |
+| **Just Join IT** | strony ofert dozwolone; `/api/` i całe `api.justjoin.it` zabronione | sitemap `active-jobs.xml` to indeks z `part0.xml`; stron ofert nie zweryfikowano | **wyłączony domyślnie, niezweryfikowany**: adapter sitemap + JSON-LD, czeka na pierwszą ręczną weryfikację |
+| **RocketJobs** | jak Just Join IT (ta sama platforma) | jak wyżej; portal głównie z ofertami nie-IT | **wyłączony domyślnie, niezweryfikowany**: jak wyżej, z filtrem ofert IT |
+| **Pracuj.pl** | `Allow: /` (`Content-Signal: search=yes, ai-train=no`) | 403 i wyzwanie Cloudflare dla uczciwego klienta | **niedostępny**: dostęp wymagałby obejścia Cloudflare |
+| **theprotocol.it** | `Allow: /` (jak Pracuj.pl) | 403 i wyzwanie Cloudflare | **niedostępny**: jak wyżej |
+| **Bulldogjob** | `/companies/jobs/*` dozwolone | 403 i wyzwanie Cloudflare już na sitemapie | **niedostępny**: jak wyżej |
+| LinkedIn | — | — | pominięty na życzenie właściciela |
 
-Uwaga: robots.txt, który pozwala na dostęp, nie oznacza zgody regulaminu serwisu.
-Regulaminów jeszcze nie sprawdzono.
+### Oficjalne API (dozwolone także w produkcji)
+| Źródło | Dostęp | Stan adaptera |
+|---|---|---|
+| **Arbeitnow** | publiczne API `GET /api/job-board-api`; robots.txt pozwala na wszystko | **działa** (filtr: Polska albo zdalnie) |
+| **Remotive** | publiczne API `GET /api/remote-jobs`; robots.txt zabrania `/api/*` | **działa** (filtr: kategoria software-dev, kandydaci z Polski/Europy/świata); co najwyżej co 6 h |
+| **Adzuna (PL)** | API z kluczem (`app_id`, `app_key`); `api.adzuna.com/robots.txt` to `Disallow: /` | **działa po podaniu kluczy** w `.env`; bez nich niedostępny |
+
+**Decyzja o robots.txt przy API.** Zasada z `CLAUDE.md` dotyczy stron ofert, czyli
+crawlowania. Remotive i Adzuna udostępniają dokumentowane API dla klientów programowych
+(Adzuna dopiero po rejestracji i z kluczem), a ich robots.txt adresuje roboty indeksujące.
+Dlatego adaptery API przestrzegają warunków API (limity, atrybucja przez link do oryginału),
+a nie robots.txt. Jeśli wolisz podejście ostrzejsze, wyłącz je w `.env`
+(`JOBRADAR_FETCH_SOURCES`).
+
+**Weryfikacja na żywo.** Formaty Arbeitnow, Remotive i Adzuna opisano na podstawie ich
+dokumentacji. Fixtures w testach są syntetyczne, w formacie tych API. Pierwsze prawdziwe
+uruchomienie (`jobradar fetch --source NAZWA`) jest pierwszą weryfikacją na żywo; podobnie
+dla Just Join IT i RocketJobs.
+
+**Regulaminy.** robots.txt nie zastępuje regulaminu serwisu, a regulaminów nie analizowano.
+Korzystasz z tych danych na własną odpowiedzialność, prywatnie i lokalnie.
+
+## Jak działa pobieranie
+- **Klient HTTP:** uczciwy User-Agent z kontaktem, bez cookies, robots.txt sprawdzany przy
+  każdym uruchomieniu, co najmniej `JOBRADAR_FETCH_DELAY_SECONDS` (domyślnie 5 s) między
+  zapytaniami do portalu, limit stron na uruchomienie.
+- **Blokada:** 403, 429 albo strona z CAPTCHA/wyzwaniem zatrzymuje źródło i wyłącza je do
+  północy (czasu polskiego). Powód trafia do historii uruchomień i logów.
+- **Dane:** tytuł, firma, lokalizacja, tryb pracy, widełki, waluta, technologie, poziom,
+  data, linki do oryginałów. Opis jest zapisywany tylko do embeddingów i nie jest pokazywany
+  w UI ani zwracany przez API.

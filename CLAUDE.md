@@ -7,8 +7,10 @@ JobRadar to projekt portfolio: aplikacja webowa dopasowująca oferty pracy do CV
   (wyszukiwanie po podobieństwie cosinusowym).
 - **Ocena przez LLM:** dla najlepszych kandydatów LLM wystawia ocenę dopasowania z uzasadnieniem
   (a w dalszej kolejności generuje list motywacyjny).
-- **Dane demo:** aplikacja działa na przygotowanej bazie ofert ładowanej skryptem seed.
-  Scrapowania na żywo nie robimy.
+- **Dane demo:** publiczne demo działa na przygotowanej bazie ofert ładowanej skryptem seed.
+- **Prawdziwe oferty:** pobieranie z portali (scrapery) wyłącznie do prywatnego, lokalnego
+  użytku właściciela (`JOBRADAR_ENVIRONMENT=local`). W produkcji działają tylko źródła
+  z oficjalnym API. Zasady poniżej; stan źródeł w `docs/sources.md`.
 - **Frontend:** renderowany po stronie serwera (Jinja2 + HTMX), bez osobnej aplikacji SPA.
 - **Konto demo:** logowanie jednym kliknięciem, żeby rekruter mógł od razu przetestować aplikację.
 - **Wdrożenie docelowe:** VPS z k3s (Helm), aplikacja pod publicznym adresem.
@@ -36,6 +38,25 @@ JobRadar to projekt portfolio: aplikacja webowa dopasowująca oferty pracy do CV
    Bez linii atrybucji (`Co-Authored-By`, `Generated with Claude Code`) w treści commitów.
 5. **Podsumowanie po każdym kroku.** Krótko: co zostało zrobione i dlaczego, podjęte decyzje,
    wynik testów/lintów, ewentualne otwarte kwestie.
+
+## Zasady pobierania ofert (obowiązkowe)
+1. **robots.txt:** przed wdrożeniem adaptera sprawdź robots.txt portalu. Jeśli zabrania dostępu
+   do stron ofert, adapter jest niedostępny, a powód trafia do `docs/sources.md`. Każde
+   uruchomienie na bieżąco pobiera robots.txt i respektuje go dla każdego adresu.
+2. **Bez logowania, kont i cookies sesyjnych.** Klient HTTP nie przechowuje cookies.
+3. **Bez obchodzenia zabezpieczeń:** żadnego omijania CAPTCHA ani Cloudflare, żadnej rotacji
+   proxy, żadnego podszywania się pod przeglądarkę. Uczciwy User-Agent z kontaktem
+   z `.env` (`JOBRADAR_FETCH_CONTACT`); bez kontaktu scrapery się nie uruchamiają.
+4. **Stop przy blokadzie:** odpowiedź 403, 429 albo strona z CAPTCHA/wyzwaniem natychmiast
+   zatrzymuje adapter, wyłącza go do następnego dnia i loguje powód.
+5. **Ruch jak u człowieka:** 1 zapytanie na kilka sekund na portal, limit stron na
+   uruchomienie, tylko oferty IT z Polski.
+6. **Minimum danych:** tytuł, firma, lokalizacja, tryb pracy, widełki, waluta, technologie,
+   poziom, data, link do oryginału. Pełny opis tylko lokalnie do embeddingów, nigdy publicznie
+   (ani w UI, ani w API).
+7. **Produkcja:** adaptery portali są twardo zablokowane poza `JOBRADAR_ENVIRONMENT=local`
+   (pilnuje tego test). Testy i CI nie wykonują prawdziwych zapytań: tylko nagrane,
+   zanonimizowane odpowiedzi w `tests/fixtures/sources/`.
 
 ## Konwencje kodu
 - Kod aplikacji w `src/jobradar/` (layout `src/`), testy w `tests/`.
