@@ -71,7 +71,8 @@ class JobOffer(TimestampMixin, Base):
     technologies: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     # Canonical technologies (dictionary + LLM fallback) from the tags, title and description;
     # NULL = not extracted yet (new or changed offer). Used by "Braki w CV" and "Rynek".
-    skills: Mapped[list[str] | None] = mapped_column(JSONB)
+    # none_as_null: Python None must be SQL NULL (not JSON null), or `IS NULL` misses it.
+    skills: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
     # Normalised company + title + city: the same offer on several portals is one record.
     fingerprint: Mapped[str | None] = mapped_column(String(64), index=True)
     # Hash of the fetched fields: an update is written (and re-embedded) only on change.

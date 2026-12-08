@@ -19,6 +19,7 @@ from jobradar.skills.dictionary import find_in_text, is_not_technology, normaliz
 from jobradar.skills.extraction import (
     cv_skills,
     extract_offer_skills,
+    reset_offer_skills,
     resolve_unknown,
     unknown_tags,
 )
@@ -136,7 +137,12 @@ async def test_extract_offer_skills(db_session: AsyncSession, app_settings: Sett
     assert await extract_offer_skills(db_session, normalizer, app_settings) == 0  # all done
 
     await update_offer(db_session, offer, {"technologies": ["Rust"]})
-    assert offer.skills is None  # changed offers are extracted again
+    assert offer.skills is None  # changed offers are extracted again (SQL NULL, not JSON null)
+    assert await extract_offer_skills(db_session, normalizer, app_settings) == 1
+    assert offer.skills == ["FastAPI", "PostgreSQL", "Python", "Rust"]
+
+    assert await reset_offer_skills(db_session) >= 1
+    assert await extract_offer_skills(db_session, normalizer, app_settings) >= 1
 
 
 async def test_gemini_normalizer_parses_the_structured_answer() -> None:
