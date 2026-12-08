@@ -1,0 +1,63 @@
+{
+ "data": [
+  {
+   "slug": "backend-engineer-warsaw",
+   "company_name": "Initech GmbH",
+   "title": "Backend Engineer (Go)",
+   "description": "<p>Synthetic Backend Engineer (Go).</p>",
+   "remote": false,
+   "url": "https://www.arbeitnow.com/jobs/companies/initech/backend-engineer-warsaw",
+   "tags": [
+    "Go",
+    "Kubernetes"
+   ],
+   "job_types": [
+    "senior",
+    "full time"
+   ],
+   "location": "Warsaw, Poland",
+   "created_at": 1764979200
+  },
+  {
+   "slug": "python-dev-berlin",
+   "company_name": "Initech GmbH",
+   "title": "Python Developer",
+   "description": "<p>Synthetic Python Developer.</p>",
+   "remote": true,
+   "url": "https://www.arbeitnow.com/jobs/companies/initech/python-dev-berlin",
+   "tags": [
+    "Python"
+   ],
+   "job_types": [
+    "senior",
+    "full time"
+   ],
+   "location": "Berlin",
+   "created_at": 1764979200
+  },
+  {
+   "slug": "sales-warsaw",
+   "company_name": "Initech GmbH",
+   "title": "Sales Manager",
+   "description": "<p>Synthetic Sales Manager.</p>",
+   "remote": false,
+   "url": "https://www.arbeitnow.com/jobs/companies/initech/sales-warsaw",
+   "tags": [
+    "Sales"
+   ],
+   "job_types": [
+    "senior",
+    "full time"
+   ],
+   "location": "Warszawa",
+   "created_at": 1764979200
+  }
+ ],
+ "links": {
+  "first": "...",
+  "next": "https://www.arbeitnow.com/api/job-board-api?page=2"
+ },
+ "meta": {
+  "current_page": 1
+ }
+}

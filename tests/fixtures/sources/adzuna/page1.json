@@ -1,0 +1,36 @@
+{
+ "count": 2,
+ "results": [
+  {
+   "id": "1",
+   "title": "Programista Java (hybrydowo)",
+   "description": "Synthetic Java, Spring.",
+   "redirect_url": "https://www.adzuna.pl/details/1",
+   "created": "2026-12-03T09:00:00Z",
+   "company": {
+    "display_name": "Umbrella Sp. z o.o."
+   },
+   "location": {
+    "display_name": "Wroc\u0142aw, Dolno\u015bl\u0105skie"
+   },
+   "salary_min": 180000,
+   "salary_max": 240000,
+   "category": {
+    "tag": "it-jobs"
+   }
+  },
+  {
+   "id": "2",
+   "title": "Tester QA",
+   "description": "Synthetic manual testing.",
+   "redirect_url": "https://www.adzuna.pl/details/2",
+   "created": "2026-12-03T09:00:00Z",
+   "company": {
+    "display_name": "Umbrella Sp. z o.o."
+   },
+   "location": {
+    "display_name": "Gda\u0144sk"
+   }
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "job-count": 3,
+ "jobs": [
+  {
+   "id": 1,
+   "url": "https://remotive.com/remote-jobs/software-dev/job-1",
+   "title": "Senior Django Developer",
+   "company_name": "Hooli",
+   "category": "Software Development",
+   "tags": [
+    "python",
+    "django"
+   ],
+   "job_type": "full_time",
+   "publication_date": "2026-12-02T08:00:00",
+   "candidate_required_location": "Europe",
+   "salary": "",
+   "description": "<p>Synthetic Senior Django Developer.</p>"
+  },
+  {
+   "id": 2,
+   "url": "https://remotive.com/remote-jobs/software-dev/job-2",
+   "title": "Rails Engineer",
+   "company_name": "Hooli",
+   "category": "Software Development",
+   "tags": [
+    "python",
+    "django"
+   ],
+   "job_type": "full_time",
+   "publication_date": "2026-12-02T08:00:00",
+   "candidate_required_location": "USA Only",
+   "salary": "",
+   "description": "<p>Synthetic Rails Engineer.</p>"
+  },
+  {
+   "id": 3,
+   "url": "https://remotive.com/remote-jobs/software-dev/job-3",
+   "title": "Python Engineer",
+   "company_name": "Hooli",
+   "category": "Software Development",
+   "tags": [
+    "python",
+    "django"
+   ],
+   "job_type": "full_time",
+   "publication_date": "2026-12-02T08:00:00",
+   "candidate_required_location": "Poland",
+   "salary": "",
+   "description": "<p>Synthetic Python Engineer.</p>"
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 """The JobSource interface and the normalised offer every adapter produces."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import ClassVar, Protocol
@@ -46,8 +46,14 @@ class JobSource(Protocol):
 
     def client(self) -> PoliteClient: ...
 
-    def fetch(self, http: PoliteClient) -> AsyncIterator[FetchedOffer]:
-        """Yield offers until done; stops early when `http` runs out of its request budget."""
+    def fetch(
+        self, http: PoliteClient, known: Collection[str]
+    ) -> AsyncIterator[FetchedOffer | str]:
+        """Yield offers until done (stops early when `http` runs out of its request budget).
+
+        For URLs in `known` (offers already stored) an adapter may yield just the URL instead
+        of fetching the page again: it marks the offer as still listed.
+        """
         ...
 
 
@@ -58,6 +64,11 @@ class BaseSource:
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+
+    def fetch(
+        self, http: PoliteClient, known: Collection[str]
+    ) -> AsyncIterator[FetchedOffer | str]:
+        raise NotImplementedError
 
     def client(self) -> PoliteClient:
         return PoliteClient(

@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 ROBOTS_TOKEN = "JobRadar"
 BLOCK_STATUSES = {403, 429}
+MAX_REDIRECTS = 5
 # Markers of bot challenges / CAPTCHA pages (lowercase). Kept specific: ordinary pages may
 # load a CAPTCHA script for their contact forms, which must not count as a block.
 CHALLENGE_MARKERS = (
@@ -88,7 +89,7 @@ class PoliteClient:
         self._http = httpx.AsyncClient(
             headers={"User-Agent": self.user_agent, "Accept-Language": "pl,en;q=0.8"},
             cookies=_no_cookies(),
-            follow_redirects=True,
+            follow_redirects=False,
             timeout=30,
             transport=transport,
         )
@@ -116,9 +117,17 @@ class PoliteClient:
             raise SourceHttpError(f"{url}: odpowiedź nie jest JSON-em") from exc
 
     async def get(self, url: str, params: dict[str, str] | None = None) -> httpx.Response:
-        if self.check_robots and not await self.allowed(url):
-            raise RobotsDisallowedError(f"robots.txt zabrania: {url}")
-        response = await self._request(url, params)
+        # Redirects are followed by hand, so robots.txt is checked for every hop (a redirect
+        # may lead to another host with its own rules).
+        for _ in range(MAX_REDIRECTS + 1):
+            if self.check_robots and not await self.allowed(url):
+                raise RobotsDisallowedError(f"robots.txt zabrania: {url}")
+            response = await self._request(url, params)
+            if not response.is_redirect:
+                break
+            url, params = str(response.url.join(response.headers["location"])), None
+        else:
+            raise SourceHttpError(f"za dużo przekierowań: {url}")
         self._raise_for_block(response)
         if response.status_code >= 400:
             raise SourceHttpError(f"HTTP {response.status_code} dla {url}")
@@ -135,7 +144,7 @@ class PoliteClient:
     # --- internals ---
 
     async def _load_robots(self, origin: str) -> RobotsTxt:
-        response = await self._request(f"{origin}/robots.txt", None)
+        response = await self._request(f"{origin}/robots.txt", None, follow_redirects=True)
         self._raise_for_block(response)  # 403/429/CAPTCHA on robots.txt: blocked
         if response.status_code >= 500:
             return RobotsTxt(disallow_all=True)  # unreachable: complete disallow (RFC 9309)
@@ -143,7 +152,9 @@ class PoliteClient:
             return RobotsTxt(allow_all=True)  # no robots.txt: everything is allowed
         return RobotsTxt.parse(response.text)
 
-    async def _request(self, url: str, params: dict[str, str] | None) -> httpx.Response:
+    async def _request(
+        self, url: str, params: dict[str, str] | None, *, follow_redirects: bool = False
+    ) -> httpx.Response:
         if self.requests >= self.max_requests:
             raise RequestBudgetExhaustedError(f"limit {self.max_requests} zapytań na uruchomienie")
         if self._last_request is not None:
@@ -152,7 +163,7 @@ class PoliteClient:
                 await self._sleep(wait)
         self.requests += 1
         try:
-            response = await self._http.get(url, params=params)
+            response = await self._http.get(url, params=params, follow_redirects=follow_redirects)
         except httpx.HTTPError as exc:
             raise SourceHttpError(f"{url}: {exc!r}") from exc
         finally:

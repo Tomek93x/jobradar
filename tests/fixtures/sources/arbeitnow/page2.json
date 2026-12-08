@@ -1,0 +1,28 @@
+{
+ "data": [
+  {
+   "slug": "data-engineer-krakow",
+   "company_name": "Initech GmbH",
+   "title": "Data Engineer",
+   "description": "<p>Synthetic Data Engineer.</p>",
+   "remote": true,
+   "url": "https://www.arbeitnow.com/jobs/companies/initech/data-engineer-krakow",
+   "tags": [
+    "Python",
+    "Spark"
+   ],
+   "job_types": [
+    "senior",
+    "full time"
+   ],
+   "location": "Krak\u00f3w",
+   "created_at": 1764979200
+  }
+ ],
+ "links": {
+  "next": null
+ },
+ "meta": {
+  "current_page": 2
+ }
+}

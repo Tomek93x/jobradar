@@ -1,0 +1,16 @@
+# Nagrane odpowiedzi źródeł ofert
+
+Testy nie wykonują prawdziwych zapytań HTTP. Odpowiedzi serwuje `httpx.MockTransport`.
+
+| Plik | Pochodzenie |
+|---|---|
+| `robots/*.txt` | prawdziwe robots.txt pobrane 2026-12-08, bez zmian |
+| `common/cloudflare_challenge.html` | prawdziwa strona wyzwania Cloudflare (Pracuj.pl, 2026-12-08), identyfikator Ray wyzerowany |
+| `nofluffjobs/listing.html` | prawdziwy znacznik linków do ofert z listy kategorii; tylko 3 linki, slugi zanonimizowane |
+| `nofluffjobs/offer.html` | prawdziwa struktura JSON-LD `JobPosting` (w `@graph`); wartości i opis zastąpione |
+| `justjoinit/sitemap_index.xml`, `rocketjobs/sitemap_index.xml` | prawdziwe indeksy sitemap |
+| pozostałe pliki `justjoinit/`, `rocketjobs/` | syntetyczne: stron ofert jeszcze nie nagrano |
+| `arbeitnow/`, `remotive/`, `adzuna/` | syntetyczne, w formacie z dokumentacji API |
+
+Nie dodawaj pełnych, prawdziwych opisów ofert: repozytorium jest publiczne. Przy nagrywaniu
+nowej odpowiedzi zostaw strukturę i zastąp treść.

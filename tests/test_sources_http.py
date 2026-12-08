@@ -231,3 +231,25 @@ def test_portal_scrapers_need_a_contact() -> None:
     with pytest.raises(SourceUnavailableError, match="JOBRADAR_FETCH_CONTACT"):
         DummyPortal(Settings(_env_file=None, environment="local"))
     assert DummyPortal(Settings(_env_file=None, environment="local", fetch_contact="me@x.pl"))
+
+
+async def test_redirects_are_checked_against_robots_of_the_target() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            if request.url.host == "other.example":
+                return httpx.Response(200, text="User-agent: *\nDisallow: /private")
+            return httpx.Response(404)
+        if request.url.path == "/go":
+            return httpx.Response(302, headers={"location": "https://other.example/private/x"})
+        return html("ok")
+
+    async with PoliteClient(
+        "x",
+        contact="c",
+        delay_seconds=0,
+        max_requests=10,
+        check_robots=True,
+        transport=httpx.MockTransport(handler),
+    ) as client:
+        with pytest.raises(RobotsDisallowedError, match=r"other.example/private"):
+            await client.get("https://portal.example/go")
