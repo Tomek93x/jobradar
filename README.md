@@ -132,6 +132,10 @@ opisuje [`docs/sources.md`](docs/sources.md).
 - **Prywatność treści:** pełne opisy pobranych ofert służą tylko do embeddingów i nie są
   pokazywane w UI ani w API. Strona oferty linkuje do oryginału.
 - **Panel:** `/app/sources` pokazuje stan źródeł, liczniki i historię uruchomień.
+- **Wszystkie oferty:** `/app/offers` to lista aktywnych ofert od najnowszych z filtrami
+  (źródło, technologia, poziom, tryb pracy, widełki, data dodania) i linkami do oryginałów.
+- **Dopasowania:** przełącznik „tylko prawdziwe oferty / wszystkie”. Lokalnie domyślnie
+  prawdziwe, bo oferty demo są pisane pod typowe profile i zajmowałyby całą czołówkę.
 
 ## Autoryzacja
 - **Logowanie:** przycisk „Wypróbuj demo” loguje jednym kliknięciem na konto demo. Sesja jest

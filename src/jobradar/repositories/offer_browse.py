@@ -1,0 +1,108 @@
+"""Browsing all active offers with filters (the "Wszystkie oferty" page)."""
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import Select, String, cast, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload, selectinload
+
+from jobradar.models import PUBLIC_SOURCES, JobOffer, WorkMode
+
+# Source filter value meaning "every source except the demo offers".
+REAL_SOURCES = "real"
+
+
+@dataclass(frozen=True)
+class OfferFilters:
+    source: str | None = None  # a source name, REAL_SOURCES, or None for everything
+    technology: str | None = None  # case-insensitive, exact technology name
+    seniority: str | None = None
+    work_mode: WorkMode | None = None
+    salary_from: int | None = None  # monthly; offers paying at least this much (top of range)
+    added_within: timedelta | None = None  # added to JobRadar no longer ago than this
+
+
+@dataclass(frozen=True)
+class FilterOptions:
+    sources: list[tuple[str, int]] = field(default_factory=list)
+    technologies: list[tuple[str, int]] = field(default_factory=list)
+    seniorities: list[str] = field(default_factory=list)
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _filtered(query: Select[Any], filters: OfferFilters, now: datetime) -> Select[Any]:
+    query = query.where(JobOffer.expired_at.is_(None))
+    if filters.source == REAL_SOURCES:
+        query = query.where(JobOffer.source.not_in(PUBLIC_SOURCES))
+    elif filters.source:
+        query = query.where(JobOffer.source == filters.source)
+    if filters.technology:
+        # technologies is a JSON array of strings: match one whole element, ignoring case.
+        needle = f'%"{_escape_like(filters.technology.strip().lower())}"%'
+        query = query.where(func.lower(cast(JobOffer.technologies, String)).like(needle, "\\"))
+    if filters.seniority:
+        query = query.where(JobOffer.seniority == filters.seniority)
+    if filters.work_mode is not None:
+        query = query.where(JobOffer.work_mode == filters.work_mode)
+    if filters.salary_from is not None:
+        top = func.coalesce(JobOffer.salary_max, JobOffer.salary_min)
+        query = query.where(top >= filters.salary_from)
+    if filters.added_within is not None:
+        query = query.where(JobOffer.created_at >= now - filters.added_within)
+    return query
+
+
+async def browse_offers(
+    session: AsyncSession, filters: OfferFilters, now: datetime, *, limit: int, offset: int = 0
+) -> tuple[list[JobOffer], int]:
+    """Active offers matching the filters, newest first, with company and portal links."""
+    base = _filtered(select(JobOffer), filters, now)
+    total = await session.scalar(select(func.count()).select_from(base.subquery())) or 0
+    query = (
+        base.options(joinedload(JobOffer.company), selectinload(JobOffer.links))
+        .order_by(JobOffer.created_at.desc(), JobOffer.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return list((await session.execute(query)).scalars()), int(total)
+
+
+async def filter_options(session: AsyncSession, top_technologies: int = 60) -> FilterOptions:
+    """Values present among active offers, for the filter controls."""
+    active = JobOffer.expired_at.is_(None)
+    sources = (
+        await session.execute(
+            select(JobOffer.source, func.count())
+            .where(active)
+            .group_by(JobOffer.source)
+            .order_by(func.count().desc())
+        )
+    ).all()
+    tech = func.jsonb_array_elements_text(JobOffer.technologies).label("tech")
+    per_offer = select(tech).where(active).subquery()
+    technologies = (
+        await session.execute(
+            select(per_offer.c.tech, func.count())
+            .group_by(per_offer.c.tech)
+            .order_by(func.count().desc(), per_offer.c.tech)
+            .limit(top_technologies)
+        )
+    ).all()
+    seniorities = (
+        await session.execute(
+            select(JobOffer.seniority)
+            .where(active, JobOffer.seniority.is_not(None))
+            .distinct()
+            .order_by(JobOffer.seniority)
+        )
+    ).scalars()
+    return FilterOptions(
+        sources=[(name, n) for name, n in sources],
+        technologies=[(name, n) for name, n in technologies],
+        seniorities=[s for s in seniorities if s],
+    )

@@ -2,10 +2,21 @@
 
 import asyncio
 import enum
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    Request,
+    UploadFile,
+    status,
+)
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,11 +43,17 @@ from jobradar.cv_input import (
 from jobradar.db.session import get_session
 from jobradar.llm import MatchScorer
 from jobradar.matching_scale import match_level, match_percent
-from jobradar.models import CV, JobOffer, OfferLink, User
+from jobradar.models import CV, JobOffer, OfferLink, User, WorkMode
 from jobradar.queue import ASSESS_MATCH, EMBED_CVS, JobQueue, get_job_queue
 from jobradar.repositories import offers as offers_repo
 from jobradar.repositories.fetch_stats import duplicate_offers, recent_runs, source_totals
 from jobradar.repositories.matching import similarity_for_offer, top_offers_for_cv
+from jobradar.repositories.offer_browse import (
+    REAL_SOURCES,
+    OfferFilters,
+    browse_offers,
+    filter_options,
+)
 from jobradar.services.assessment import (
     QuotaExceededError,
     assessment_job_id,
@@ -438,3 +455,74 @@ async def sources_panel(
         runs=await recent_runs(session),
         duplicates=await duplicate_offers(session),
     )
+
+
+# --- all offers ---
+
+OFFERS_PAGE_SIZE = 30
+ADDED_WITHIN = {
+    "24h": ("ostatnie 24 h", timedelta(days=1)),
+    "3d": ("ostatnie 3 dni", timedelta(days=3)),
+    "7d": ("ostatni tydzień", timedelta(days=7)),
+    "30d": ("ostatnie 30 dni", timedelta(days=30)),
+}
+
+
+def _blank_to_none(value: str | None) -> str | None:
+    return value.strip() if value and value.strip() else None
+
+
+@router.get("/app/offers", name="all_offers", response_class=HTMLResponse)
+async def all_offers(
+    request: Request,
+    user: OptionalUserDep,
+    session: SessionDep,
+    settings: SettingsDep,
+    source: str | None = None,
+    tech: str | None = None,
+    level: str | None = None,
+    mode: str | None = None,
+    salary_from: str | None = None,
+    added: str | None = None,
+    page: Annotated[int, Query(ge=1, le=1000)] = 1,
+) -> HTMLResponse:
+    """Every active offer with filters, newest first, with links to the original postings.
+
+    A missing `source` means the default (real offers locally, everything elsewhere); an empty
+    one, as sent by the form's "wszystkie" option, means every source.
+    """
+    current = page_user(user)
+    if source is None:
+        source = REAL_SOURCES if default_offer_scope(settings) is OfferScope.REAL else ""
+    salary = _blank_to_none(salary_from)
+    filters = OfferFilters(
+        source=_blank_to_none(source),
+        technology=_blank_to_none(tech),
+        seniority=_blank_to_none(level),
+        work_mode=WorkMode(mode) if mode in set(WorkMode) else None,
+        salary_from=int(salary) if salary and salary.isdigit() else None,
+        added_within=ADDED_WITHIN[added][1] if added in ADDED_WITHIN else None,
+    )
+    now = datetime.now(UTC)
+    offers, total = await browse_offers(
+        session, filters, now, limit=OFFERS_PAGE_SIZE, offset=(page - 1) * OFFERS_PAGE_SIZE
+    )
+    pages = max(1, -(-total // OFFERS_PAGE_SIZE))
+    query = {k: v for k, v in request.query_params.items() if k != "page"}
+    query["source"] = source  # keep the effective source when paging
+    return render(
+        request,
+        "offers.html",
+        current,
+        offers=offers,
+        total=total,
+        page=page,
+        pages=pages,
+        filters=filters,
+        selected={"source": source, "tech": tech or "", "level": level or "", "mode": mode or "",
+                  "salary_from": salary or "", "added": added or ""},
+        options=await filter_options(session),
+        added_choices=ADDED_WITHIN,
+        page_url=lambda n: f"{request.url_for('all_offers')}?{urlencode({**query, 'page': n})}",
+        real_sources=REAL_SOURCES,
+    )  # fmt: skip

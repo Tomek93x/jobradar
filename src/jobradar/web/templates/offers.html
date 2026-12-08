@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Wszystkie oferty · JobRadar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Wszystkie oferty</h1>
+  <small class="muted">{{ total }} {{ "oferta" if total == 1 else "ofert" }} · od najnowszych</small>
+</div>
+
+<form method="get" action="{{ url_for('all_offers') }}" class="offer-filters">
+  <label>Źródło
+    <select name="source">
+      <option value="" {% if not selected.source %}selected{% endif %}>wszystkie (z demo)</option>
+      <option value="{{ real_sources }}" {% if selected.source == real_sources %}selected{% endif %}>tylko prawdziwe</option>
+      {% for name, count in options.sources %}
+        <option value="{{ name }}" {% if selected.source == name %}selected{% endif %}>{{ source_label(name) }} ({{ count }})</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Technologia
+    <input type="text" name="tech" list="technologies" value="{{ selected.tech }}" placeholder="np. Python" autocomplete="off">
+    <datalist id="technologies">
+      {% for name, count in options.technologies %}<option value="{{ name }}">{{ count }}</option>{% endfor %}
+    </datalist>
+  </label>
+  <label>Poziom
+    <select name="level">
+      <option value="">dowolny</option>
+      {% for level in options.seniorities %}
+        <option value="{{ level }}" {% if selected.level == level %}selected{% endif %}>{{ level }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Tryb pracy
+    <select name="mode">
+      <option value="">dowolny</option>
+      {% for value in ["remote", "hybrid", "onsite"] %}
+        <option value="{{ value }}" {% if selected.mode == value %}selected{% endif %}>{{ work_mode_label(value) }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Widełki od (mies.)
+    <input type="number" name="salary_from" min="0" step="1000" value="{{ selected.salary_from }}" placeholder="np. 20000">
+  </label>
+  <label>Dodane
+    <select name="added">
+      <option value="">kiedykolwiek</option>
+      {% for key, (label, _) in added_choices.items() %}
+        <option value="{{ key }}" {% if selected.added == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <div class="filter-actions">
+    <button type="submit">Filtruj</button>
+    <a href="{{ url_for('all_offers') }}?source=" class="secondary">Wyczyść</a>
+  </div>
+</form>
+
+{% if offers %}
+<div class="overflow-auto">
+<table class="striped offers-table">
+  <thead>
+    <tr>
+      <th scope="col">Oferta</th><th scope="col">Tryb / poziom</th><th scope="col">Widełki</th>
+      <th scope="col">Technologie</th><th scope="col">Dodano</th><th scope="col">Oryginał</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for offer in offers %}
+      <tr>
+        <td><strong>{{ offer.title }}</strong><br>
+          <small>{{ offer.company.name }}{% if offer.location %} · {{ offer.location }}{% endif %}</small></td>
+        <td><small>{{ work_mode_label(offer.work_mode.value) }}{% if offer.seniority %}<br>{{ offer.seniority }}{% endif %}</small></td>
+        <td><small>{{ format_salary(offer.salary_min, offer.salary_max, offer.salary_currency) or "–" }}</small></td>
+        <td>{% for t in offer.technologies[:6] %}<span class="tech-tag">{{ t }}</span>{% endfor %}</td>
+        <td><small>{{ offer.created_at.strftime("%d.%m.%Y") }}{% if offer.published_at %}<br><span class="muted">publ. {{ offer.published_at.strftime("%d.%m") }}</span>{% endif %}</small></td>
+        <td>
+          {% for link in offer.links %}
+            <a href="{{ link.url }}" target="_blank" rel="noopener nofollow noreferrer">{{ source_label(link.source) }}&nbsp;↗</a>{% if not loop.last %}<br>{% endif %}
+          {% else %}
+            <small class="muted">{{ source_label(offer.source) }}</small>
+          {% endfor %}
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if pages > 1 %}
+<nav class="pager" aria-label="Strony">
+  {% if page > 1 %}<a href="{{ page_url(page - 1) }}">← poprzednia</a>{% endif %}
+  <span>strona {{ page }} z {{ pages }}</span>
+  {% if page < pages %}<a href="{{ page_url(page + 1) }}">następna →</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+  <article><p>Brak ofert dla tych filtrów.
+    {% if selected.source == real_sources %}Prawdziwe oferty pobiera worker co godzinę albo
+    <code>jobradar fetch --source NAZWA</code>.{% endif %}</p></article>
+{% endif %}
+{% endblock %}
