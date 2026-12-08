@@ -1,5 +1,6 @@
 """ORM models. Importing this package registers every table on Base.metadata."""
 
+from jobradar.models.application import Application, ApplicationEvent, ApplicationStatus
 from jobradar.models.company import Company
 from jobradar.models.cv import CV
 from jobradar.models.exchange_rate import ExchangeRate
@@ -15,6 +16,9 @@ __all__ = [
     "CV",
     "EMBEDDING_DIM",
     "PUBLIC_SOURCES",
+    "Application",
+    "ApplicationEvent",
+    "ApplicationStatus",
     "Company",
     "ExchangeRate",
     "FetchRun",

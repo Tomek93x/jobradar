@@ -67,6 +67,7 @@ from jobradar.services.assessment import (
 )
 from jobradar.services.fx import latest_rates
 from jobradar.services.guests import delete_guest, save_guest_cv
+from jobradar.services.tracker import tracked_statuses
 from jobradar.sources.registry import statuses
 from jobradar.web.templating import templates
 
@@ -241,6 +242,7 @@ async def offer_detail(
         quota=quota,
         links=list(links),
         rates=await latest_rates(session),
+        tracked=await tracked_statuses(session, current.id, [offer.id]),
     )
 
 
@@ -539,4 +541,5 @@ async def all_offers(
         page_url=lambda n: f"{request.url_for('all_offers')}?{urlencode({**query, 'page': n})}",
         real_sources=REAL_SOURCES,
         rates=await latest_rates(session),
+        tracked=await tracked_statuses(session, current.id, [o.id for o in offers]),
     )  # fmt: skip

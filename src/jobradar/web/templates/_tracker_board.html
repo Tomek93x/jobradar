@@ -1,0 +1,42 @@
+{# Kanban board; expects columns plus the tracker context (status_labels, neighbour, ...). #}
+<div id="board" class="board" data-board>
+  {% for column in columns %}
+    <section class="board-column" data-status="{{ column.status.value }}" aria-label="{{ column.label }}">
+      <h2>{{ column.label }} <small class="muted">{{ column.items|length }}</small></h2>
+      <ul>
+        {% for a in column.items %}
+          <li class="board-card{% if needs_follow_up(a) %} due{% endif %}" draggable="true"
+              data-status-url="{{ url_for('tracker_status', application_id=a.id) }}">
+            <a href="{{ url_for('tracker_entry', application_id=a.id) }}"><strong>{{ a.offer.title }}</strong></a>
+            <small>{{ a.offer.company.name }}</small>
+            <small class="muted">w tym statusie od {{ a.status_changed_at.strftime("%d.%m") }}</small>
+            {% if needs_follow_up(a) %}
+              <p class="follow-up">⏰ {{ days_since(a) }} dni bez odzewu: czas na follow-up.
+                <button class="btn-xs secondary" hx-post="{{ url_for('tracker_follow_up', application_id=a.id) }}"
+                        hx-target="#board" hx-swap="outerHTML">Wysłany</button></p>
+            {% endif %}
+            <div class="card-moves">
+              {% set prev, next = neighbour(a.status, -1), neighbour(a.status, 1) %}
+              {% if prev %}
+                <form method="post" action="{{ url_for('tracker_status', application_id=a.id) }}"
+                      hx-post="{{ url_for('tracker_status', application_id=a.id) }}" hx-target="#board" hx-swap="outerHTML" class="inline-form">
+                  <input type="hidden" name="status" value="{{ prev.value }}">
+                  <button class="btn-xs outline secondary" title="Przenieś do: {{ status_labels[prev] }}" aria-label="Przenieś do: {{ status_labels[prev] }}">←</button>
+                </form>
+              {% endif %}
+              {% if next %}
+                <form method="post" action="{{ url_for('tracker_status', application_id=a.id) }}"
+                      hx-post="{{ url_for('tracker_status', application_id=a.id) }}" hx-target="#board" hx-swap="outerHTML" class="inline-form">
+                  <input type="hidden" name="status" value="{{ next.value }}">
+                  <button class="btn-xs outline" title="Przenieś do: {{ status_labels[next] }}" aria-label="Przenieś do: {{ status_labels[next] }}">→</button>
+                </form>
+              {% endif %}
+            </div>
+          </li>
+        {% else %}
+          <li class="board-empty muted">pusto</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
+</div>

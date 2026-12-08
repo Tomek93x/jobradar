@@ -2,6 +2,20 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Etap 3: tracker aplikacji
+
+- **Tablica kanban** `/app/tracker` z pięcioma statusami: zapisana, wysłane CV, rozmowa,
+  oferta, odmowa. Karty przenosi się przeciąganiem (HTMX) albo strzałkami, które działają
+  bez JavaScriptu. Przeciąganie sprawdzone w Chrome (Playwright).
+- **Karta wpisu:** notatki (limit 5000 znaków), zmiana statusu, historia z datami.
+- **Przycisk „+ Do trackera”** na liście ofert i przy dopasowaniu. Zapisana oferta pokazuje
+  swój status.
+- **Przypomnienie o follow-upie** po 7 dniach bez zmiany statusu, tylko dla ofert czekających
+  na pracodawcę (wysłane CV, rozmowa). „Zapisana” czeka na Ciebie, a oferta i odmowa są
+  końcowe. Przycisk „Wysłany” liczy 7 dni od nowa.
+- **Tabele** `applications` i `application_events`. Usunięcie gościa (RODO) kasuje kaskadowo
+  jego tracker.
+
 ## Etap 2: monitoring
 
 - **Metryki Prometheus:** czas odpowiedzi endpointów, liczba i czas zadań workera,

@@ -1,0 +1,12 @@
+{# "Save to tracker" for `offer`; `tracked` maps offer id -> Application status. #}
+<span class="track-slot">
+{% if tracked and offer.id in tracked %}
+  {% set application = tracked[offer.id] %}
+  <a href="{{ url_for('tracker') }}" class="tracked-tag">✓ w trackerze: {{ status_labels[application] }}</a>
+{% else %}
+  <form method="post" action="{{ url_for('track_offer', offer_id=offer.id) }}" class="inline-form"
+        hx-post="{{ url_for('track_offer', offer_id=offer.id) }}" hx-target="closest .track-slot" hx-swap="innerHTML">
+    <button type="submit" class="btn-xs outline">+ Do trackera</button>
+  </form>
+{% endif %}
+</span>

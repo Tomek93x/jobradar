@@ -21,6 +21,7 @@
           <li class="hide-sm"><small>{{ current_user.full_name }}{% if current_user.is_demo %} · demo{% elif current_user.is_guest %} · bez konta{% endif %}</small></li>
           <li><a href="{{ url_for('dashboard') }}">Moje dopasowania</a></li>
           <li><a href="{{ url_for('all_offers') }}">Wszystkie oferty</a></li>
+          <li><a href="{{ url_for('tracker') }}">Tracker</a></li>
           <li class="hide-sm"><a href="{{ url_for('sources_panel') }}">Źródła</a></li>
           <li>
             <form method="post" action="{{ url_for('logout') }}" class="inline-form">

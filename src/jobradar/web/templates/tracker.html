@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Tracker aplikacji · JobRadar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Tracker aplikacji</h1>
+  <small class="muted">przeciągnij kartę albo użyj strzałek</small>
+</div>
+
+{% if due %}
+  <article class="follow-up-summary" role="status">
+    <strong>Czas na follow-up ({{ due|length }}):</strong>
+    {% for a in due %}<a href="{{ url_for('tracker_entry', application_id=a.id) }}">{{ a.offer.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}.
+    <br><small class="muted">Bez zmiany statusu od co najmniej 7 dni. Po wysłaniu wiadomości kliknij „Wysłany”.</small>
+  </article>
+{% endif %}
+
+{% if columns|map(attribute="items")|map("length")|sum == 0 %}
+  <article><p>Tracker jest pusty. Zapisz ofertę przyciskiem „Do trackera” na stronie
+    <a href="{{ url_for('all_offers') }}">wszystkich ofert</a> albo przy dopasowaniu.</p></article>
+{% endif %}
+
+{% include "_tracker_board.html" %}
+<script src="{{ url_for('static', path='tracker.js') }}?v={{ app_version }}" defer></script>
+{% endblock %}

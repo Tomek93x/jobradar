@@ -38,6 +38,7 @@
       role="button" class="secondary outline btn-sm">Zobacz na {{ source_label(link.source) }} ↗</a> {% endfor %}</p>
   {% endif %}
   {% if offer.expired_at %}<p><mark>Oferta wygasła.</mark></p>{% endif %}
+  <p>{% include "_track_button.html" %}</p>
 </article>
 
 <section id="assessment-section">

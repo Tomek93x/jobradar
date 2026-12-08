@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{{ application.offer.title }} · tracker · JobRadar{% endblock %}
+{% block content %}
+{% set offer = application.offer %}
+<p><a href="{{ url_for('tracker') }}">← Tracker</a></p>
+<article>
+  <header>
+    <h1>{{ offer.title }}</h1>
+    <p>{{ offer.company.name }}{% if offer.location %} · {{ offer.location }}{% endif %}
+      · {{ work_mode_label(offer.work_mode.value) }}
+      {% set salary = format_salary(offer.salary_min, offer.salary_max, offer.salary_currency) %}
+      {% if salary %} · {{ salary }}{% endif %}</p>
+    {% if offer.links %}
+      <p>{% for link in offer.links %}<a href="{{ link.url }}" target="_blank" rel="noopener nofollow noreferrer">{{ source_label(link.source) }}&nbsp;↗</a> {% endfor %}</p>
+    {% endif %}
+    {% if offer.expired_at %}<p><mark>Oferta wygasła na portalu.</mark></p>{% endif %}
+  </header>
+
+  <form method="post" action="{{ url_for('tracker_status', application_id=application.id) }}" class="status-form">
+    <input type="hidden" name="back" value="entry">
+    <label>Status
+      <select name="status">
+        {% for value, label in status_labels.items() %}
+          <option value="{{ value.value }}" {% if application.status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="secondary">Zmień</button>
+  </form>
+  {% if needs_follow_up(application) %}
+    <p class="follow-up">⏰ {{ days_since(application) }} dni bez odzewu: czas na follow-up.</p>
+    <form method="post" action="{{ url_for('tracker_follow_up', application_id=application.id) }}" class="inline-form">
+      <button type="submit" class="secondary btn-sm">Follow-up wysłany</button>
+    </form>
+  {% endif %}
+
+  <h2>Notatki</h2>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('tracker_notes', application_id=application.id) }}">
+    <textarea name="notes" rows="6" maxlength="5000" placeholder="Np. z kim rozmawiałeś, ustalenia, terminy">{{ draft if draft is defined else application.notes }}</textarea>
+    <button type="submit">Zapisz notatki</button>
+  </form>
+
+  <h2>Historia</h2>
+  <ol class="history">
+    {% for event in application.events %}
+      <li><time datetime="{{ event.created_at.isoformat() }}">{{ event.created_at.strftime("%d.%m.%Y %H:%M") }}</time>
+        {{ event_labels.get(event.kind, event.kind) }}{% if event.kind == "status" %}:
+        {{ status_labels[event.from_status] }} → {{ status_labels[event.to_status] }}{% endif %}</li>
+    {% endfor %}
+  </ol>
+
+  <form method="post" action="{{ url_for('tracker_delete', application_id=application.id) }}"
+        onsubmit="return confirm('Usunąć z trackera razem z notatkami i historią?')">
+    <button type="submit" class="secondary outline btn-sm">Usuń z trackera</button>
+  </form>
+</article>
+{% endblock %}

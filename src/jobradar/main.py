@@ -24,6 +24,7 @@ from jobradar.queue import ArqJobQueue
 from jobradar.web.routes import LoginRequiredError
 from jobradar.web.routes import router as web_router
 from jobradar.web.templating import STATIC_DIR
+from jobradar.web.tracker import router as tracker_router
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.add_exception_handler(LoginRequiredError, redirect_to_landing)
     app.include_router(web_router)
+    app.include_router(tracker_router)
     app.include_router(health_router)
     app.include_router(offers_router)
     app.include_router(matches_router)

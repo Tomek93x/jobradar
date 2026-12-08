@@ -94,6 +94,20 @@ mypy src tests migrations
 - **obraz Dockera:** budowany przy każdym PR, a po zielonym lint i testach na `main`
   wypychany do GHCR jako `ghcr.io/tomek93x/jobradar:latest` i `:sha-…`.
 
+## Tracker aplikacji
+`/app/tracker` to tablica kanban z pięcioma kolumnami: zapisana, wysłane CV, rozmowa, oferta,
+odmowa.
+- **Zapisywanie:** przycisk „+ Do trackera” przy ofertach na liście i na stronie dopasowania.
+- **Przenoszenie kart:** przeciąganiem (HTML5 drag and drop i `htmx.ajax`) albo strzałkami.
+  Strzałki to zwykłe formularze, więc działają też bez JavaScriptu.
+- **Karta wpisu:** notatki, zmiana statusu, historia (utworzenie, zmiany statusu, notatki,
+  follow-upy z datami) i usuwanie.
+- **Follow-up:** gdy oferta czeka na pracodawcę („wysłane CV” albo „rozmowa”) 7 dni bez
+  zmiany statusu, tablica pokazuje przypomnienie. Przycisk „Wysłany” zapisuje follow-up
+  i liczy 7 dni od nowa. Funkcja `follow_ups_due` zasila też codzienny raport.
+- **Dane:** tabele `applications` (wpis per użytkownik i oferta, unikalny) oraz
+  `application_events` (historia). Usunięcie gościa usuwa też jego tracker (kaskada).
+
 ## Monitoring
 - **Metryki Prometheus:** API wystawia `/metrics`, a worker (osobny proces) port `9101`.
   Mierzone są:
@@ -253,4 +267,6 @@ Na stronie oferty ocena działa w tle, bez blokowania żądania HTTP:
 | `job_offers` | oferty: opis, tryb pracy, widełki, embedding (wyszukiwanie dokładne, cosine) |
 | `match_results` | wynik dopasowania CV ↔ oferta: podobieństwo wektorowe + ocena LLM (wynik, mocne strony, braki, uzasadnienie, model, klucz cache) |
 | `exchange_rates` | kursy średnie NBP (tabela A) per waluta i dzień, do przeliczania widełek na PLN |
+| `applications` | tracker: oferta zapisana przez użytkownika, status, notatki, data zmiany statusu i follow-upu |
+| `application_events` | historia wpisu w trackerze (utworzenie, zmiany statusu, notatki, follow-upy) |
 | `llm_usage` | każde wywołanie LLM: użytkownik, model, tokeny, czas (limit dzienny, koszty) |

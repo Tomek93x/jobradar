@@ -74,7 +74,8 @@
     {% for offer in offers %}
       <tr>
         <td><strong>{{ offer.title }}</strong><br>
-          <small>{{ offer.company.name }}{% if offer.location %} · {{ offer.location }}{% endif %}</small></td>
+          <small>{{ offer.company.name }}{% if offer.location %} · {{ offer.location }}{% endif %}</small><br>
+          {% include "_track_button.html" %}</td>
         <td><small>{{ work_mode_label(offer.work_mode.value) }}{% if offer.seniority %}<br>{{ offer.seniority }}{% endif %}</small></td>
         <td><small>{{ format_salary(offer.salary_min, offer.salary_max, offer.salary_currency) or "–" }}
           {% set pln = format_salary_pln(offer.salary_min, offer.salary_max, offer.salary_currency, rates) %}
