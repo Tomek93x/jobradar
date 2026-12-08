@@ -125,6 +125,30 @@ async def test_nofluffjobs_skips_known_offers_and_only_marks_them_seen() -> None
     assert not any("data-engineer-globex" in url for url in router.urls)
 
 
+async def test_nofluffjobs_recorded_offer_with_a_single_hourly_rate() -> None:
+    """Live NFJ pages publish one salary value (not a range) per hour in JSON-LD."""
+    slug = "python-developer-acme-software-warszawa"
+    router = nfj_router()
+    router.routes[f"nofluffjobs.com/pl/job/{slug}"] = fixture("nofluffjobs/offer_single_value.html")
+
+    found = offers(await run(create_source("nofluffjobs", settings()), router))
+
+    offer = next(o for o in found if o.url.endswith(slug))
+    assert (offer.title, offer.company, offer.location) == (
+        "Python Backend Engineer",
+        "Example Systems",
+        "Kraków",
+    )
+    assert (offer.salary_min, offer.salary_max, offer.salary_currency) == (
+        130 * 168,
+        130 * 168,
+        "PLN",
+    )
+    assert offer.seniority == "mid" and offer.work_mode is WorkMode.HYBRID
+    assert offer.technologies[:3] == ["Python", "REST API", "Data models"]
+    assert offer.published_at == datetime(2026, 12, 2, tzinfo=UTC)
+
+
 # --- sitemap portals (synthetic offer pages) ---
 
 
@@ -211,6 +235,30 @@ async def test_remotive_keeps_jobs_open_to_poland() -> None:
     assert [o.title for o in found] == ["Senior Django Developer", "Python Engineer"]
     assert all(o.work_mode is WorkMode.REMOTE for o in found)
     assert "category=software-dev" in router.urls[0]
+
+
+async def test_remotive_recorded_response_keeps_only_it_jobs_open_to_poland() -> None:
+    """The live API ignores ?category=: 15 jobs of all kinds came back, 4 are IT and open to PL."""
+    router = Router({"remotive.com/api/remote-jobs": fixture("remotive/jobs_recorded.json")})
+    found = offers(await run(create_source("remotive", settings(environment="production")), router))
+    assert [o.title for o in found] == [
+        "Tier III Service Desk Engineer",
+        "Full-Stack Developer",
+        "Senior Data Engineer",
+        "Senior React Full-stack Developer",
+    ]
+
+
+async def test_arbeitnow_recorded_page_keeps_only_the_offer_open_to_poland() -> None:
+    router = Router(
+        {"www.arbeitnow.com/api/job-board-api": fixture("arbeitnow/page_recorded.json")}
+    )
+    found = offers(
+        await run(create_source("arbeitnow", settings(environment="production")), router)
+    )
+    assert [o.title for o in found] == ["Software Engineer, Treasury"]
+    assert found[0].work_mode is WorkMode.REMOTE
+    assert len(router.urls) == 1  # links.next is null: no second page
 
 
 async def test_adzuna_maps_yearly_salary_and_needs_keys() -> None:

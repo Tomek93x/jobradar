@@ -23,7 +23,7 @@ cookies i bez logowania.
 | Źródło | Dostęp | Stan adaptera |
 |---|---|---|
 | **Arbeitnow** | publiczne API `GET /api/job-board-api`; robots.txt pozwala na wszystko | **działa** (filtr: Polska albo zdalnie) |
-| **Remotive** | publiczne API `GET /api/remote-jobs`; robots.txt zabrania `/api/*` | **działa** (filtr: kategoria software-dev, kandydaci z Polski/Europy/świata); co najwyżej co 6 h |
+| **Remotive** | publiczne API `GET /api/remote-jobs`; robots.txt zabrania `/api/*` | **działa** (filtr: kategorie IT, kandydaci z Polski/Europy/świata); co najwyżej co 6 h |
 | **Adzuna (PL)** | API z kluczem (`app_id`, `app_key`); `api.adzuna.com/robots.txt` to `Disallow: /` | **działa po podaniu kluczy** w `.env`; bez nich niedostępny |
 
 **Decyzja o robots.txt przy API.** Zasada z `CLAUDE.md` dotyczy stron ofert, czyli
@@ -33,10 +33,30 @@ Dlatego adaptery API przestrzegają warunków API (limity, atrybucja przez link 
 a nie robots.txt. Jeśli wolisz podejście ostrzejsze, wyłącz je w `.env`
 (`JOBRADAR_FETCH_SOURCES`).
 
-**Weryfikacja na żywo.** Formaty Arbeitnow, Remotive i Adzuna opisano na podstawie ich
-dokumentacji. Fixtures w testach są syntetyczne, w formacie tych API. Pierwsze prawdziwe
-uruchomienie (`jobradar fetch --source NAZWA`) jest pierwszą weryfikacją na żywo; podobnie
-dla Just Join IT i RocketJobs.
+**Weryfikacja na żywo (2026-12-08, za zgodą właściciela).** Pierwsze uruchomienie
+`jobradar fetch --source NAZWA`:
+
+| Źródło | Zapytania | Nowe oferty | Uwagi |
+|---|---|---|---|
+| No Fluff Jobs | 20 (limit) | 18 | robots.txt + lista `backend` + 18 ofert; limit zapytań zatrzymał przebieg zgodnie z planem, kolejne godziny pobierają kolejne oferty |
+| Arbeitnow | 3 | 2 | 3 strony po 300 ofert, prawie wszystkie z Niemiec; 2 otwarte na Polskę |
+| Remotive | 1 | 9 → po poprawce 4 | API **ignoruje** `?category=`, zwraca 15 ofert wszystkich kategorii |
+| Adzuna | – | – | brak kluczy w `.env` |
+
+Co pokazały prawdziwe odpowiedzi (nagrane, zanonimizowane w `tests/fixtures/sources/`):
+- **No Fluff Jobs** w JSON-LD podaje jedną wartość wynagrodzenia (np. 130 PLN/h), nie widełki,
+  więc minimum = maksimum. To zgodne z danymi, nie błąd.
+- **Remotive** zwracał też oferty dla copywriterów, sprzedawców i asystentów biurowych.
+  Adapter filtruje teraz po polu `category` (Software Development, DevOps / Sysadmin, Data and
+  Analytics, QA, Information Technology).
+- **Remotive** w odpowiedzi zastrzega: link do oryginału, Remotive podane jako źródło, nie więcej
+  niż ok. 4 zapytania dziennie, zakaz przekazywania ofert do agregatorów i zbierania na nich
+  adresów e-mail. JobRadar linkuje do oryginału z nazwą źródła i pyta najwyżej co 6 h. Przed
+  pokazywaniem tych ofert w publicznym demo warto przeczytać ich regulamin.
+- **Arbeitnow** prosi o link zwrotny i niekomercyjne użycie; JobRadar linkuje do oryginału.
+
+Just Join IT i RocketJobs (eksperymentalne, domyślnie wyłączone) nie były jeszcze uruchamiane
+na żywo.
 
 **Regulaminy.** robots.txt nie zastępuje regulaminu serwisu, a regulaminów nie analizowano.
 Korzystasz z tych danych na własną odpowiedzialność, prywatnie i lokalnie.

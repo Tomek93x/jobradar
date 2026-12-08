@@ -162,13 +162,27 @@ class Arbeitnow(BaseSource):
 class Remotive(BaseSource):
     """https://remotive.com/api/remote-jobs: remote software jobs open to candidates in Poland.
 
-    Remotive asks API users not to call it often: at most every 6 hours here.
+    Remotive asks API users not to call it often: at most every 6 hours here. The public API
+    ignores the `category` parameter (checked live on 2026-12-08: writing, sales and support jobs
+    came back too), so the category of every job is checked here.
     """
 
     info = CATALOG["remotive"]
     url = "https://remotive.com/api/remote-jobs"
     min_interval = timedelta(hours=6)
-    open_to = ("poland", "polska", "europe", "emea", "worldwide", "anywhere", "cet", "eu")
+    open_to = frozenset(
+        {"poland", "polska", "europe", "emea", "worldwide", "anywhere", "cet", "eu"}
+    )
+    it_categories = frozenset(
+        {
+            "software development",
+            "devops / sysadmin",
+            "data and analytics",
+            "data analysis",
+            "qa",
+            "information technology",
+        }
+    )
 
     async def fetch(self, http: PoliteClient, known: Collection[str]) -> AsyncIterator[Item]:
         body = await http.get_json(self.url, {"category": "software-dev", "limit": "100"})
@@ -183,8 +197,12 @@ class Remotive(BaseSource):
             clean(job.get("company_name"), 200),
             job.get("url"),
         )
-        where = str(job.get("candidate_required_location") or "").lower()
-        if not (title and company and url) or not any(word in where for word in self.open_to):
+        where = set(
+            re.findall(r"[a-z]+", str(job.get("candidate_required_location") or "").lower())
+        )
+        if not (title and company and url) or not where & self.open_to:
+            return None
+        if str(job.get("category") or "").strip().lower() not in self.it_categories:
             return None
         return FetchedOffer(
             source=self.info.name,
