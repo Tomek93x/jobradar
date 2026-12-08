@@ -1,6 +1,7 @@
 """Server-rendered pages (Jinja2 + HTMX)."""
 
 import asyncio
+import enum
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -51,6 +52,17 @@ from jobradar.sources.registry import statuses
 from jobradar.web.templating import templates
 
 MATCH_LIST_SIZE = 20
+
+
+class OfferScope(enum.StrEnum):
+    REAL = "real"  # fetched from job sources
+    ALL = "all"  # including the demo offers
+
+
+def default_offer_scope(settings: Settings) -> OfferScope:
+    """Locally (where scrapers run) the real offers matter; the public demo shows all."""
+    return OfferScope.REAL if settings.environment == "local" else OfferScope.ALL
+
 
 router = APIRouter(include_in_schema=False)
 
@@ -147,14 +159,19 @@ async def cv_matches(
     settings: SettingsDep,
     scorer: ScorerDep,
     queue: QueueDep,
+    offers: OfferScope | None = None,
 ) -> HTMLResponse:
+    """Best offers for the CV; `?offers=real` (fetched from job sources) or `?offers=all`."""
     current = page_user(user)
     cv = await get_owned_cv(session, current, cv_id)
+    scope = offers if offers is not None else default_offer_scope(settings)
     if cv.embedding is None:
         await queue.enqueue(EMBED_CVS, [cv.id])
-        return render(request, "cv.html", current, cv=cv, matches=None)
+        return render(request, "cv.html", current, cv=cv, matches=None, scope=scope)
 
-    rows = await top_offers_for_cv(session, cv.id, MATCH_LIST_SIZE)
+    rows = await top_offers_for_cv(
+        session, cv.id, MATCH_LIST_SIZE, real_only=scope is OfferScope.REAL
+    )
     assessments = await current_assessments(session, scorer.model, cv, [o for o, _ in rows])
     matches = [
         {
@@ -165,7 +182,7 @@ async def cv_matches(
         }
         for offer, similarity in rows
     ]
-    return render(request, "cv.html", current, cv=cv, matches=matches)
+    return render(request, "cv.html", current, cv=cv, matches=matches, scope=scope)
 
 
 @router.get("/app/cvs/{cv_id}/offers/{offer_id}", name="offer_detail", response_class=HTMLResponse)

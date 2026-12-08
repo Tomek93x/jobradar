@@ -3,8 +3,13 @@
 {% block content %}
 <div class="page-head">
   <h1>Dopasowane oferty</h1>
-  {% if matches %}<small class="muted">{{ matches|length }} najlepszych z bazy ofert</small>{% endif %}
+  {% if matches %}<small class="muted">{{ matches|length }} najlepszych {{ "prawdziwych ofert" if scope == "real" else "z bazy ofert" }}</small>{% endif %}
 </div>
+
+<nav class="scope-toggle" aria-label="Które oferty">
+  <a href="{{ url_for('cv_matches', cv_id=cv.id) }}?offers=real" {% if scope == "real" %}aria-current="true"{% endif %}>Tylko prawdziwe oferty</a>
+  <a href="{{ url_for('cv_matches', cv_id=cv.id) }}?offers=all" {% if scope == "all" %}aria-current="true"{% endif %}>Wszystkie (z demo)</a>
+</nav>
 
 <details class="cv-card">
   <summary>Twoje CV: {{ cv.title }}</summary>
@@ -25,10 +30,14 @@
 {% endif %}
 
 {% if matches is none %}
-  <article hx-get="{{ url_for('cv_matches', cv_id=cv.id) }}" hx-trigger="every 3s"
+  <article hx-get="{{ url_for('cv_matches', cv_id=cv.id) }}?offers={{ scope }}" hx-trigger="every 3s"
            hx-select="main" hx-target="main" hx-swap="outerHTML">
     <p class="pending"><span aria-busy="true"></span> Analizujemy Twoje CV, to potrwa chwilę…</p>
   </article>
+{% elif not matches and scope == "real" %}
+  <article><p>Nie ma jeszcze prawdziwych ofert z policzonymi embeddingami. Pobierz je
+    (<code>jobradar fetch --source nofluffjobs</code>, stan źródeł w <a href="{{ url_for('sources_panel') }}">panelu</a>)
+    albo <a href="{{ url_for('cv_matches', cv_id=cv.id) }}?offers=all">pokaż wszystkie oferty</a>.</p></article>
 {% elif not matches %}
   <article><p>Brak ofert z policzonymi embeddingami. Spróbuj ponownie za chwilę.</p></article>
 {% else %}
@@ -48,6 +57,7 @@
               {% if offer.seniority %}<span>{{ offer.seniority }}</span>{% endif %}
             </p>
             <p class="meta">
+              <span class="source-tag">{{ source_label(offer.source) }}</span>
               {% set salary = format_salary(offer.salary_min, offer.salary_max, offer.salary_currency) %}
               {% if salary %}<span>{{ salary }}</span>{% endif %}
               {% if m.assessment %}<span><span class="ai-badge">AI {{ m.assessment.llm_score }}/100</span></span>{% endif %}

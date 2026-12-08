@@ -59,5 +59,8 @@ CATALOG: dict[str, SourceInfo] = {
 
 
 def source_label(name: str) -> str:
+    """Human name of a source; the demo offers (seed / manual) are labelled as such."""
+    if name in ("manual", "seed"):
+        return "oferta demo"
     info = CATALOG.get(name)
     return info.label if info else name

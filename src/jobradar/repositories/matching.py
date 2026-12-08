@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
-from jobradar.models import CV, JobOffer
+from jobradar.models import CV, PUBLIC_SOURCES, JobOffer
 
 
 class CvEmbeddingState(enum.Enum):
@@ -25,9 +25,12 @@ async def cv_embedding_state(session: AsyncSession, cv_id: int) -> CvEmbeddingSt
 
 
 async def top_offers_for_cv(
-    session: AsyncSession, cv_id: int, limit: int
+    session: AsyncSession, cv_id: int, limit: int, *, real_only: bool = False
 ) -> list[tuple[JobOffer, float]]:
     """Top `limit` offers by cosine similarity to the CV, in ONE query.
+
+    `real_only` skips the demo offers (seed / manual) and keeps the ones fetched from job
+    sources: the demo offers are written for typical profiles and would otherwise fill the top.
 
     The CV vector comes from a scalar subquery (it never travels to Python), and the company
     is joined eagerly, so the number of queries does not grow with `limit` (no N+1).
@@ -41,6 +44,8 @@ async def top_offers_for_cv(
         .order_by(distance, JobOffer.id)
         .limit(limit)
     )
+    if real_only:
+        query = query.where(JobOffer.source.not_in(PUBLIC_SOURCES))
     rows = (await session.execute(query)).all()
     return [(offer, float(similarity)) for offer, similarity in rows]
 

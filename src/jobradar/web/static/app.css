@@ -44,6 +44,14 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
 .guest-banner p { margin: 0; flex: 1 1 20rem; }
 .notice-ok { border-left: 4px solid var(--jr-good); }
 
+/* Real / all offers toggle and source tags */
+.scope-toggle { display: flex; gap: 0.25rem; margin: 0 0 1rem; flex-wrap: wrap; }
+.scope-toggle a { padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.85rem;
+  border: 1px solid var(--pico-muted-border-color); text-decoration: none; }
+.scope-toggle a[aria-current="true"] { background: var(--pico-primary-background);
+  color: var(--pico-primary-inverse); border-color: var(--pico-primary-background); }
+.source-tag { font-size: 0.75rem; font-weight: 600; color: var(--pico-muted-color); }
+
 /* Job sources panel */
 .sources-table td, .sources-table th { vertical-align: top; font-size: 0.9rem; }
 .badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.5rem;
