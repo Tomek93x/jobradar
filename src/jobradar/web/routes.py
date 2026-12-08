@@ -1,6 +1,7 @@
 """Server-rendered pages (Jinja2 + HTMX)."""
 
 import asyncio
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
@@ -33,6 +34,7 @@ from jobradar.matching_scale import match_level, match_percent
 from jobradar.models import CV, JobOffer, OfferLink, User
 from jobradar.queue import ASSESS_MATCH, EMBED_CVS, JobQueue, get_job_queue
 from jobradar.repositories import offers as offers_repo
+from jobradar.repositories.fetch_stats import duplicate_offers, recent_runs, source_totals
 from jobradar.repositories.matching import similarity_for_offer, top_offers_for_cv
 from jobradar.services.assessment import (
     QuotaExceededError,
@@ -45,6 +47,7 @@ from jobradar.services.assessment import (
     reserve_quota,
 )
 from jobradar.services.guests import delete_guest, save_guest_cv
+from jobradar.sources.registry import statuses
 from jobradar.web.templating import templates
 
 MATCH_LIST_SIZE = 20
@@ -396,3 +399,25 @@ async def upload_cv(
         log_in(request, cv.user)
     await queue.enqueue(EMBED_CVS, [cv.id])
     return RedirectResponse(request.url_for("cv_matches", cv_id=cv.id), status.HTTP_303_SEE_OTHER)
+
+
+# --- job sources panel ---
+
+
+@router.get("/app/sources", name="sources_panel", response_class=HTMLResponse)
+async def sources_panel(
+    request: Request, user: OptionalUserDep, session: SessionDep, settings: SettingsDep
+) -> HTMLResponse:
+    """Status of every job source, offer counts and the history of fetch runs."""
+    current = page_user(user)
+    now = datetime.now(UTC)
+    totals = await source_totals(session, now)
+    return render(
+        request,
+        "sources.html",
+        current,
+        environment=settings.environment,
+        sources=[(status, totals.get(status.info.name)) for status in statuses(settings)],
+        runs=await recent_runs(session),
+        duplicates=await duplicate_offers(session),
+    )

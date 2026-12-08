@@ -43,6 +43,16 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
   background: #eef2ff; font-size: 0.9rem; }
 .guest-banner p { margin: 0; flex: 1 1 20rem; }
 .notice-ok { border-left: 4px solid var(--jr-good); }
+
+/* Job sources panel */
+.sources-table td, .sources-table th { vertical-align: top; font-size: 0.9rem; }
+.badge { display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 0.1rem 0.5rem;
+  border-radius: 999px; background: var(--pico-card-sectioning-background-color); }
+.badge-ok { background: #dcfce7; color: #166534; }
+.badge-stopped { background: #fef3c7; color: #92400e; }
+.badge-off { background: #f3f4f6; color: #6b7280; }
+.run-ok { color: var(--jr-good); } .run-stopped { color: var(--jr-mid); }
+.run-error { color: #b91c1c; } .run-skipped { color: var(--pico-muted-color); }
 .privacy-notice p { margin-bottom: 0.5rem; }
 .steps article h3 { font-size: 1.1rem; }
 .step { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%;

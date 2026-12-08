@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Źródła ofert · JobRadar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Źródła ofert</h1>
+  <small class="muted">środowisko: <code>{{ environment }}</code> · oferty na kilku portalach: {{ duplicates }}</small>
+</div>
+
+<p class="muted"><small>Scrapery portali działają tylko lokalnie (<code>JOBRADAR_ENVIRONMENT=local</code>),
+  z poszanowaniem robots.txt, bez cookies i bez obchodzenia zabezpieczeń. Po blokadzie (403, 429,
+  CAPTCHA) źródło jest wyłączane do północy. Pełne opisy pobranych ofert służą tylko do embeddingów.</small></p>
+
+<div class="overflow-auto">
+<table class="striped sources-table">
+  <thead>
+    <tr>
+      <th scope="col">Źródło</th>
+      <th scope="col">Stan</th>
+      <th scope="col">Oferty (aktywne / wygasłe)</th>
+      <th scope="col">7 dni: nowe / zmienione / podlinkowane / błędy</th>
+      <th scope="col">Ostatnie uruchomienie</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for status, totals in sources %}
+      {% set info = status.info %}
+      <tr>
+        <th scope="row"><a href="{{ info.homepage }}" target="_blank" rel="noopener nofollow">{{ info.label }}</a>
+          <br><small class="muted">{{ "portal" if info.kind.value == "portal" else "API" }}{% if info.experimental %} · eksperymentalne{% endif %}</small></th>
+        <td>
+          {% if totals and totals.disabled_until %}
+            <span class="badge badge-stopped">wyłączone do {{ totals.disabled_until.strftime("%d.%m %H:%M") }} UTC</span>
+          {% elif status.available and status.enabled %}
+            <span class="badge badge-ok">aktywne</span>
+          {% elif status.available %}
+            <span class="badge">wyłączone w .env</span>
+          {% else %}
+            <span class="badge badge-off">niedostępne</span>
+            <br><small class="muted">{{ status.reason }}</small>
+          {% endif %}
+        </td>
+        <td>{{ totals.active_offers if totals else 0 }} / {{ totals.expired_offers if totals else 0 }}</td>
+        <td>{% if totals %}{{ totals.created }} / {{ totals.updated }} / {{ totals.linked }} / {{ totals.errors }}{% else %}–{% endif %}</td>
+        <td>
+          {% if totals and totals.last_run %}
+            {% set run = totals.last_run %}
+            {{ run.started_at.strftime("%d.%m %H:%M") }} · <span class="run-{{ run.status }}">{{ run.status }}</span>
+            {% if run.stop_reason %}<br><small class="muted">{{ run.stop_reason }}</small>{% endif %}
+          {% else %}<span class="muted">jeszcze nie</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2>Historia uruchomień</h2>
+{% if runs %}
+<div class="overflow-auto">
+<table class="striped">
+  <thead>
+    <tr>
+      <th scope="col">Start (UTC)</th><th scope="col">Źródło</th><th scope="col">Status</th>
+      <th scope="col">Zapytania</th><th scope="col">Widziane</th><th scope="col">Nowe</th>
+      <th scope="col">Zmienione</th><th scope="col">Podlinkowane</th><th scope="col">Wygasłe</th>
+      <th scope="col">Błędy</th><th scope="col">Powód zatrzymania</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for run in runs %}
+      <tr>
+        <td>{{ run.started_at.strftime("%d.%m %H:%M") }}</td>
+        <td>{{ source_label(run.source) }}</td>
+        <td class="run-{{ run.status }}">{{ run.status }}</td>
+        <td>{{ run.requests }}</td><td>{{ run.offers_seen }}</td><td>{{ run.created }}</td>
+        <td>{{ run.updated }}</td><td>{{ run.linked }}</td><td>{{ run.expired }}</td>
+        <td>{{ run.errors }}</td>
+        <td><small>{{ run.stop_reason or "" }}</small></td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+  <article><p>Jeszcze nic nie pobrano. Uruchom <code>jobradar fetch --source NAZWA</code> albo poczekaj
+    na zadanie cykliczne workera (co godzinę).</p></article>
+{% endif %}
+{% endblock %}

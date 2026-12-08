@@ -42,6 +42,8 @@ Jinja2 + HTMX · pytest · ruff · mypy · Docker Compose · docelowo k3s + Helm
 - [x] Ocena dopasowania przez LLM: `POST /cvs/{cv_id}/matches/assessments` (Gemini Flash, cache, limit dzienny)
 - [x] Frontend HTMX + Pico CSS: strona startowa, logowanie demo jednym kliknięciem, dopasowania, szczegóły oferty, „Oceń AI” w tle
 - [x] Autoryzacja: dopasowania tylko dla właściciela CV, demo tylko do odczytu, limit LLM dla demo na IP
+- [x] Własne CV gościa (tekst/PDF), usuwane po 24 h
+- [x] Źródła prawdziwych ofert: scrapery lokalnie, oficjalne API wszędzie, panel źródeł
 - [ ] Wdrożenie: k3s + Helm na VPS
 
 ## Uruchomienie lokalne
@@ -110,6 +112,26 @@ Tekst z PDF wyciąga `pypdf`. Limity: 2 MB, 10 stron, od 200 do 15 000 znaków.
   niż okno 24 h, bo adres IP to dane osobowe. Przycisk „Usuń moje CV teraz” i wylogowanie gościa
   usuwają dane od razu. Formularz i strona CV informują, że tekst trafia do Google Gemini,
   a wysłanie wymaga zaznaczenia zgody.
+
+## Prawdziwe oferty (źródła)
+Poza fikcyjnym seedem aplikacja umie pobierać prawdziwe oferty. Zasady i stan każdego źródła
+opisuje [`docs/sources.md`](docs/sources.md).
+
+- **Scrapery portali:** działają wyłącznie lokalnie, do prywatnego użytku
+  (`JOBRADAR_ENVIRONMENT=local`). Obsługiwany jest No Fluff Jobs, a Just Join IT i RocketJobs
+  są eksperymentalne. Pracuj.pl, theprotocol.it i Bulldogjob są niedostępne, bo odpowiadają
+  wyzwaniem Cloudflare.
+- **Oficjalne API:** Arbeitnow, Remotive i Adzuna (z kluczem) działają też w produkcji.
+- **Zasady ruchu:** uczciwy User-Agent z kontaktem, robots.txt czytany przy każdym
+  uruchomieniu (własny parser zgodny z RFC 9309), brak cookies, przerwa 5 s, limit zapytań na
+  uruchomienie. Blokada (403, 429, CAPTCHA) wyłącza źródło do północy.
+- **Uruchamianie:** worker co godzinę uruchamia źródła z `JOBRADAR_FETCH_SOURCES`. Ręcznie:
+  `jobradar fetch --list` albo `jobradar fetch --source nofluffjobs`.
+- **Deduplikacja:** ta sama oferta na kilku portalach to jeden rekord z kilkoma linkami.
+  Zmienione oferty dostają nowy embedding, a nieaktualne wygasają.
+- **Prywatność treści:** pełne opisy pobranych ofert służą tylko do embeddingów i nie są
+  pokazywane w UI ani w API. Strona oferty linkuje do oryginału.
+- **Panel:** `/app/sources` pokazuje stan źródeł, liczniki i historię uruchomień.
 
 ## Autoryzacja
 - **Logowanie:** przycisk „Wypróbuj demo” loguje jednym kliknięciem na konto demo. Sesja jest
