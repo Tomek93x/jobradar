@@ -108,6 +108,19 @@ odmowa.
 - **Dane:** tabele `applications` (wpis per użytkownik i oferta, unikalny) oraz
   `application_events` (historia). Usunięcie gościa usuwa też jego tracker (kaskada).
 
+## Codzienny raport
+Worker raz dziennie (`JOBRADAR_REPORT_HOUR_UTC`, domyślnie 6:00 UTC) przygotowuje raport dla
+każdego zarejestrowanego użytkownika z CV (bez gości).
+- **Zawartość:** nowe oferty od poprzedniego raportu (najwyżej 7 dni wstecz) dopasowane
+  do któregokolwiek CV co najmniej na próg oraz przypomnienia o follow-upie z trackera.
+  Próg ustawia się na stronie `/app/reports`, a domyślny to `JOBRADAR_REPORT_MIN_MATCH`.
+- **Kanały:** e-mail (SMTP, `JOBRADAR_SMTP_*`, `JOBRADAR_REPORT_EMAIL_*`) i Telegram (bot,
+  `JOBRADAR_TELEGRAM_*`). Dane dostępowe są tylko w `.env`. Pusty raport nie jest wysyłany.
+  Błąd jednego kanału nie blokuje drugiego i jest zapisywany przy raporcie, bez tokenu.
+- **Bez kanałów:** raport i tak jest zapisywany. Trafia do bazy (widać go na `/app/reports`)
+  i jako plik HTML do `reports/` (w Compose katalog jest zamontowany na hoście). Przycisk
+  „Wygeneruj teraz” tworzy dzisiejszy raport bez wysyłki.
+
 ## Monitoring
 - **Metryki Prometheus:** API wystawia `/metrics`, a worker (osobny proces) port `9101`.
   Mierzone są:
@@ -269,4 +282,5 @@ Na stronie oferty ocena działa w tle, bez blokowania żądania HTTP:
 | `exchange_rates` | kursy średnie NBP (tabela A) per waluta i dzień, do przeliczania widełek na PLN |
 | `applications` | tracker: oferta zapisana przez użytkownika, status, notatki, data zmiany statusu i follow-upu |
 | `application_events` | historia wpisu w trackerze (utworzenie, zmiany statusu, notatki, follow-upy) |
+| `daily_reports` | codzienne raporty: dzień, próg, liczba ofert i przypomnień, kanały wysyłki, treść HTML |
 | `llm_usage` | każde wywołanie LLM: użytkownik, model, tokeny, czas (limit dzienny, koszty) |

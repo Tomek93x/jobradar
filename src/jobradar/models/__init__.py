@@ -9,6 +9,7 @@ from jobradar.models.llm_usage import LlmUsage
 from jobradar.models.match import MatchResult
 from jobradar.models.offer import PUBLIC_SOURCES, JobOffer, WorkMode
 from jobradar.models.offer_link import OfferLink
+from jobradar.models.report import DailyReport
 from jobradar.models.user import User
 from jobradar.models.vector import EMBEDDING_DIM
 
@@ -20,6 +21,7 @@ __all__ = [
     "ApplicationEvent",
     "ApplicationStatus",
     "Company",
+    "DailyReport",
     "ExchangeRate",
     "FetchRun",
     "JobOffer",

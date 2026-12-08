@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Raporty · JobRadar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Codzienny raport</h1>
+  <small class="muted">codziennie o {{ report_hour_utc }}:00 UTC</small>
+</div>
+
+<article>
+  <p>Raport zbiera <strong>nowe oferty</strong> dopasowane do Twoich CV powyżej progu
+    i <strong>przypomnienia o follow-upie</strong> z trackera.</p>
+  <form method="post" action="{{ url_for('report_settings') }}" class="status-form">
+    <label>Próg dopasowania (%)
+      <input type="number" name="threshold" min="0" max="100" step="5" value="{{ threshold }}" required>
+    </label>
+    <button type="submit" class="secondary">Zapisz próg</button>
+  </form>
+  <p class="muted"><small>Kanały:
+    e-mail {{ "✓ skonfigurowany" if email else "✗ brak danych SMTP" }} ·
+    Telegram {{ "✓ skonfigurowany" if telegram else "✗ brak tokenu bota" }}.
+    {% if not email and not telegram %}Raporty są zapisywane tylko tutaj i jako pliki HTML
+    (dane dostępowe kanałów ustawia się w <code>.env</code>).{% endif %}</small></p>
+  <form method="post" action="{{ url_for('generate_report') }}" class="inline-form">
+    <button type="submit" class="btn-sm">Wygeneruj teraz</button>
+  </form>
+  <small class="muted">bez wysyłki, zastępuje dzisiejszy raport</small>
+</article>
+
+{% if reports %}
+<table class="striped">
+  <thead><tr><th scope="col">Dzień</th><th scope="col">Nowe oferty</th><th scope="col">Follow-upy</th><th scope="col">Wysłano</th></tr></thead>
+  <tbody>
+    {% for r in reports %}
+      <tr>
+        <td><a href="{{ url_for('report', report_id=r.id) }}" target="_blank" rel="noopener">{{ r.report_date.strftime("%d.%m.%Y") }}</a></td>
+        <td>{{ r.new_offers }} <small class="muted">(≥ {{ r.threshold }}%)</small></td>
+        <td>{{ r.reminders }}</td>
+        <td><small>{{ r.delivered_via.replace(",", ", ") or "tylko tutaj" }}{% if r.delivery_errors %} <span class="error" title="{{ r.delivery_errors }}">· błąd wysyłki</span>{% endif %}</small></td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+  <p class="muted">Nie ma jeszcze raportów.</p>
+{% endif %}
+{% endblock %}

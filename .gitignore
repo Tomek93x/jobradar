@@ -28,3 +28,6 @@ htmlcov/
 # OS
 .DS_Store
 Thumbs.db
+
+# Daily reports written by the worker (JOBRADAR_REPORT_DIR)
+/reports/

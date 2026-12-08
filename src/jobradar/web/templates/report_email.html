@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JobRadar · raport {{ report.report_date.strftime("%d.%m.%Y") }}</title>
+</head>
+{# Stand-alone document with inline styles: e-mail clients ignore external CSS. #}
+<body style="margin:0;padding:24px;background:#f6f7fb;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#1f2937;">
+<div style="max-width:640px;margin:0 auto;background:#fff;border-radius:8px;padding:24px;">
+  <h1 style="font-size:20px;margin:0 0 4px;">JobRadar · raport {{ report.report_date.strftime("%d.%m.%Y") }}</h1>
+  <p style="margin:0 0 20px;color:#6b7280;font-size:14px;">
+    {{ report.user.full_name }} · oferty dodane od {{ report.since.strftime("%d.%m %H:%M") }} UTC
+    z dopasowaniem co najmniej {{ report.threshold }}%</p>
+
+  <h2 style="font-size:16px;margin:0 0 8px;">Nowe dopasowane oferty ({{ report.offers|length }})</h2>
+  {% if report.offers %}
+  <table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px;">
+    {% for item in report.offers %}
+      {% set offer = item.offer %}
+      <tr style="border-top:1px solid #e5e7eb;">
+        <td style="padding:8px 8px 8px 0;vertical-align:top;width:48px;font-weight:700;color:#4f46e5;">{{ item.percent }}%</td>
+        <td style="padding:8px 0;">
+          {% if offer.links %}<a href="{{ offer.links[0].url }}" style="color:#1f2937;font-weight:600;">{{ offer.title }}</a>
+          {% else %}<span style="font-weight:600;">{{ offer.title }}</span>{% endif %}<br>
+          <span style="color:#6b7280;">{{ offer.company.name }}{% if offer.location %} · {{ offer.location }}{% endif %}
+            · {{ work_mode_label(offer.work_mode.value) }}
+            {% set salary = format_salary(offer.salary_min, offer.salary_max, offer.salary_currency) %}
+            {% if salary %} · {{ salary }}{% endif %}</span><br>
+          <span style="color:#9ca3af;font-size:12px;">dla CV „{{ item.cv_title }}” · {{ source_label(offer.source) }}</span>
+        </td>
+      </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p style="font-size:14px;color:#6b7280;">Brak nowych ofert powyżej progu.</p>
+  {% endif %}
+
+  <h2 style="font-size:16px;margin:24px 0 8px;">Czas na follow-up ({{ report.reminders|length }})</h2>
+  {% if report.reminders %}
+  <ul style="font-size:14px;padding-left:20px;">
+    {% for a in report.reminders %}
+      <li><a href="{{ base_url }}/app/tracker/{{ a.id }}" style="color:#1f2937;">{{ a.offer.title }}</a>
+        · {{ a.offer.company.name }} · {{ status_labels[a.status] }} od {{ days_waiting(a) }} dni</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p style="font-size:14px;color:#6b7280;">Nic nie czeka na follow-up.</p>
+  {% endif %}
+
+  <p style="margin-top:24px;font-size:12px;color:#9ca3af;">
+    <a href="{{ base_url }}/app/reports" style="color:#4f46e5;">Raporty i próg dopasowania</a> ·
+    <a href="{{ base_url }}/app/tracker" style="color:#4f46e5;">Tracker</a></p>
+</div>
+</body>
+</html>

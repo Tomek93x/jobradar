@@ -2,6 +2,20 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Etap 4: codzienny raport
+
+- **Zadanie cykliczne** raz dziennie, raz na użytkownika i dzień. Zbiera nowe oferty powyżej
+  progu dopasowania (jedno zapytanie po wszystkich CV użytkownika; każda oferta raz, przy
+  najlepszym CV) i przypomnienia o follow-upie z trackera.
+- **Próg** to ustawienie użytkownika na stronie `/app/reports`; domyślny pochodzi z `.env`.
+- **Kanały:** e-mail (SMTP ze STARTTLS) i Telegram (Bot API). Wysyłka tylko przy
+  skonfigurowanych danych i niepustym raporcie. Błąd kanału jest zapisany przy raporcie,
+  bez tokenu.
+- **Tryb zastępczy bez danych dostępowych:** raport w bazie (strona `/app/reports`) i plik
+  HTML w `reports/`. Przycisk „Wygeneruj teraz” działa bez wysyłki.
+- **Drobna poprawka:** równe widełki pokazują się jako jedna kwota, a nie zakres
+  „21 000–21 000”.
+
 ## Etap 3: tracker aplikacji
 
 - **Tablica kanban** `/app/tracker` z pięcioma statusami: zapisana, wysłane CV, rozmowa,

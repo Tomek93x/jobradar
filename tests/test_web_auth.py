@@ -85,4 +85,5 @@ def test_format_salary() -> None:
     assert format_salary(20000, 28000, "PLN") == f"20{nbsp}000{ndash}28{nbsp}000 PLN"
     assert format_salary(5000, None, "EUR") == f"od 5{nbsp}000 EUR"
     assert format_salary(None, 9000, None) == f"do 9{nbsp}000"
+    assert format_salary(21000, 21000, "PLN") == f"21{nbsp}000 PLN"  # one amount, not a range
     assert format_salary(None, None, "PLN") is None

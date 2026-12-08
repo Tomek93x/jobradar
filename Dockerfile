@@ -13,7 +13,7 @@ RUN pip install .
 COPY alembic.ini ./
 COPY migrations ./migrations
 
-RUN useradd --create-home appuser
+RUN useradd --create-home appuser && mkdir -p /app/reports && chown appuser /app/reports
 USER appuser
 
 EXPOSE 8000

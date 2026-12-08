@@ -23,6 +23,18 @@ x-app-environment: &app-environment
   JOBRADAR_ADMIN_API_TOKEN: ${JOBRADAR_ADMIN_API_TOKEN:-}
   JOBRADAR_LOG_FORMAT: ${JOBRADAR_LOG_FORMAT:-json}
   JOBRADAR_METRICS_TOKEN: ${JOBRADAR_METRICS_TOKEN:-}
+  JOBRADAR_REPORT_MIN_MATCH: ${JOBRADAR_REPORT_MIN_MATCH:-70}
+  JOBRADAR_REPORT_HOUR_UTC: ${JOBRADAR_REPORT_HOUR_UTC:-6}
+  JOBRADAR_REPORT_DIR: /app/reports
+  JOBRADAR_PUBLIC_BASE_URL: ${JOBRADAR_PUBLIC_BASE_URL:-http://localhost:8000}
+  JOBRADAR_SMTP_HOST: ${JOBRADAR_SMTP_HOST:-}
+  JOBRADAR_SMTP_PORT: ${JOBRADAR_SMTP_PORT:-587}
+  JOBRADAR_SMTP_USER: ${JOBRADAR_SMTP_USER:-}
+  JOBRADAR_SMTP_PASSWORD: ${JOBRADAR_SMTP_PASSWORD:-}
+  JOBRADAR_REPORT_EMAIL_FROM: ${JOBRADAR_REPORT_EMAIL_FROM:-}
+  JOBRADAR_REPORT_EMAIL_TO: ${JOBRADAR_REPORT_EMAIL_TO:-}
+  JOBRADAR_TELEGRAM_BOT_TOKEN: ${JOBRADAR_TELEGRAM_BOT_TOKEN:-}
+  JOBRADAR_TELEGRAM_CHAT_ID: ${JOBRADAR_TELEGRAM_CHAT_ID:-}
 
 services:
   api:
@@ -42,6 +54,8 @@ services:
     build: .
     command: arq jobradar.worker.WorkerSettings
     environment: *app-environment
+    volumes:
+      - ./reports:/app/reports  # daily reports as HTML files, readable on the host
     depends_on:
       api:
         condition: service_started  # api applies the migrations

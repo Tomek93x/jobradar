@@ -68,6 +68,23 @@ class Settings(BaseSettings):
     similarity_scale_low: float = 0.70
     similarity_scale_high: float = 0.90
 
+    # Daily report (new offers above the match threshold + tracker reminders).
+    report_min_match: int = 70  # default threshold, 0-100 on the UI's match scale
+    report_hour_utc: int = 6  # 7:00 in Warsaw in winter, 8:00 in summer
+    report_dir: str = "reports"  # every report is also written here as an HTML file
+    public_base_url: str = "http://localhost:8000"  # links in e-mails / Telegram
+    # E-mail channel: all of host, from and to are needed; otherwise e-mail is skipped.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = True
+    report_email_from: str | None = None
+    report_email_to: str | None = None
+    # Telegram channel: a bot token from @BotFather and the chat id to write to.
+    telegram_bot_token: SecretStr | None = None
+    telegram_chat_id: str | None = None
+
     # Logs: "json" (one object per line, with request_id) or "text" for reading by eye.
     log_format: Literal["json", "text"] = "json"
     log_level: str = "INFO"

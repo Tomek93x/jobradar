@@ -27,6 +27,8 @@ def format_salary(
         return f"{value:,}".replace(",", "\u00a0")  # 24 000 (non-breaking space)
 
     cur = f" {currency}" if currency else ""
+    if salary_min is not None and salary_min == salary_max:
+        return f"{fmt(salary_min)}{cur}"
     if salary_min is not None and salary_max is not None:
         return f"{fmt(salary_min)}\u2013{fmt(salary_max)}{cur}"
     if salary_min is not None:

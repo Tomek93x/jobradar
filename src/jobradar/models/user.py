@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, String
+from sqlalchemy import Boolean, DateTime, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from jobradar.db.base import Base, TimestampMixin
@@ -20,6 +20,8 @@ class User(TimestampMixin, Base):
     # Set only for guests (anonymous visitors who uploaded their own CV): the account and all
     # its data are deleted after this moment (GDPR: we keep guest CVs for 24 h at most).
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    # Daily report: offers matching at least this percent; None = JOBRADAR_REPORT_MIN_MATCH.
+    report_min_match: Mapped[int | None] = mapped_column(Integer)
 
     @property
     def is_guest(self) -> bool:

@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from typing import Any, ClassVar
 
 from arq import Retry
@@ -25,6 +26,7 @@ from jobradar.services.assessment import assess_pair
 from jobradar.services.fx import refresh_from_nbp
 from jobradar.services.guests import purge_expired_guest_data
 from jobradar.services.ingest import run_enabled_sources
+from jobradar.services.report import run_daily_reports
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +118,14 @@ async def refresh_exchange_rates(ctx: dict[str, Any]) -> str:
         return (await refresh_from_nbp(session, get_settings())).value
 
 
+@instrument_job("daily_report")
+async def daily_report(ctx: dict[str, Any]) -> int:
+    """Once a day: new offers above each user's threshold + tracker follow-up reminders."""
+    async with ctx["sessionmaker"]() as session:
+        reports = await run_daily_reports(session, get_settings(), datetime.now(UTC))
+    return len(reports)
+
+
 class WorkerSettings:
     functions: ClassVar[list[Function]] = [
         func(embed_offers, name=EMBED_OFFERS),
@@ -129,6 +139,7 @@ class WorkerSettings:
         cron(fetch_offers, minute={5}, unique=True, timeout=1800),
         # NBP publishes table A around noon Warsaw time; cached for the day in the database.
         cron(refresh_exchange_rates, hour={11, 15}, minute={30}, run_at_startup=True, unique=True),
+        cron(daily_report, hour={get_settings().report_hour_utc}, minute={0}, unique=True),
     ]
     on_startup = startup
     on_shutdown = shutdown
