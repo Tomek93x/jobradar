@@ -60,7 +60,9 @@ async def source_totals(
         .where(FetchRun.disabled_until > now)
         .group_by(FetchRun.source)
     )
-    disabled: dict[str, datetime] = {source: until for source, until in disabled_rows.all()}
+    disabled: dict[str, datetime] = {
+        source: until for source, until in disabled_rows.all() if until is not None
+    }
     latest_ids = select(func.max(FetchRun.id)).group_by(FetchRun.source).scalar_subquery()
     last_runs = {
         run.source: run
