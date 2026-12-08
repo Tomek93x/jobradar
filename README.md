@@ -1,5 +1,8 @@
 # JobRadar
 
+[![CI](https://github.com/Tomek93x/jobradar/actions/workflows/ci.yml/badge.svg)](https://github.com/Tomek93x/jobradar/actions/workflows/ci.yml)
+[![Coverage](https://raw.githubusercontent.com/Tomek93x/jobradar/python-coverage-comment-action-data/badge.svg)](https://htmlpreview.github.io/?https://github.com/Tomek93x/jobradar/blob/python-coverage-comment-action-data/htmlcov/index.html)
+
 Projekt portfolio: aplikacja webowa, która **dopasowuje oferty pracy do CV** za pomocą
 embeddingów (PostgreSQL + pgvector) i **ocenia dopasowanie przez LLM**.
 
@@ -78,10 +81,18 @@ Testy bazodanowe potrzebują Postgresa z Compose. Przy każdym uruchomieniu twor
 `jobradar_test` i migrują ją Alembikiem (inny adres: `JOBRADAR_TEST_DATABASE_URL`).
 ```bash
 docker compose up -d postgres
-pytest
+pytest                     # z pokryciem: pytest --cov
 ruff check . && ruff format --check .
 mypy src tests migrations
 ```
+
+**CI (GitHub Actions, `.github/workflows/ci.yml`):**
+- **lint:** ruff i mypy;
+- **testy:** Postgres z pgvector jako service, pokrycie kodu (odznaka i komentarz w PR
+  z akcji `python-coverage-comment-action`, dane na gałęzi
+  `python-coverage-comment-action-data`);
+- **obraz Dockera:** budowany przy każdym PR, a po zielonym lint i testach na `main`
+  wypychany do GHCR jako `ghcr.io/tomek93x/jobradar:latest` i `:sha-…`.
 
 ## Embeddingi
 - Dostawca wybierany zmienną `JOBRADAR_EMBEDDING_PROVIDER`:

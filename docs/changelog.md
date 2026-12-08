@@ -2,6 +2,16 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Etap 1: CI
+
+- **Workflow GitHub Actions** z trzema zadaniami:
+  - lint (ruff, format, mypy);
+  - testy z pokryciem na Postgresie z pgvector jako service;
+  - build obrazu Dockera, publikowanego do GHCR po zielonych testach na `main`.
+- **Odznaki CI i pokrycia** w README. Badge pokrycia generuje
+  `python-coverage-comment-action` na osobnej gałęzi danych, bez zewnętrznych kont
+  (Codecov itp.). Pokrycie lokalnie: 94% (z gałęziami).
+
 ## Etap 0: porządki
 
 - **Niestabilny test naprawiony u źródła.** Pełny zestaw testów uruchomiony wielokrotnie
