@@ -22,6 +22,7 @@
           <li><a href="{{ url_for('dashboard') }}">Moje dopasowania</a></li>
           <li><a href="{{ url_for('all_offers') }}">Wszystkie oferty</a></li>
           <li><a href="{{ url_for('tracker') }}">Tracker</a></li>
+          <li class="hide-sm"><a href="{{ url_for('market') }}">Rynek</a></li>
           <li class="hide-sm"><a href="{{ url_for('reports') }}">Raporty</a></li>
           <li class="hide-sm"><a href="{{ url_for('sources_panel') }}">Źródła</a></li>
           <li>
@@ -41,7 +42,7 @@
   </main>
 
   <footer class="container">
-    <small>JobRadar {{ app_version }} · projekt portfolio · dane ofert i firm są fikcyjne ·
+    <small>JobRadar {{ app_version }} · projekt portfolio · oferty demo i ich firmy są fikcyjne ·
       <a href="{{ github_url }}" target="_blank" rel="noopener">kod źródłowy</a></small>
   </footer>
 </body>

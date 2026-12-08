@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Rynek · JobRadar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Rynek</h1>
+  <small class="muted">widełki miesięczne w PLN (środek zakresu, kurs średni NBP)</small>
+</div>
+
+<nav class="scope-toggle" aria-label="Zakres">
+  <a href="?offers=real&days={{ days }}" {% if scope == "real" %}aria-current="true"{% endif %}>Tylko prawdziwe oferty</a>
+  <a href="?offers=all&days={{ days }}" {% if scope == "all" %}aria-current="true"{% endif %}>Wszystkie (z demo)</a>
+  {% for value, label in periods.items() %}
+    <a href="?offers={{ scope }}&days={{ value }}" {% if days == value %}aria-current="true"{% endif %} {% if loop.first %}class="scope-gap"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<div class="stat-row">
+  <article class="stat"><small>Ofert</small><strong>{{ summary.offers }}</strong></article>
+  <article class="stat"><small>Z widełkami</small><strong>{{ summary.salaried }}</strong></article>
+  <article class="stat"><small>Mediana widełek</small><strong>{{ format_salary(summary.median, summary.median, "PLN") if summary.median else "–" }}</strong></article>
+</div>
+
+{% if not summary.salaried %}
+  <article><p>Za mało ofert z widełkami w tym zakresie. Zmień okres albo pokaż wszystkie oferty.</p></article>
+{% else %}
+<p class="muted"><small>Pasek: od pierwszego do trzeciego kwartyla (połowa ofert mieści się w tym zakresie),
+  znacznik: mediana. Grupy z co najmniej 3 ofertami.</small></p>
+
+<div class="chart-grid">
+  {% for key, title, caption in [("seniority", "Poziom", "Poziom"), ("technology", "Technologie (najczęstsze)", "Technologia"),
+                                 ("city", "Miasta", "Miasto"), ("work_mode", "Tryb pracy", "Tryb")] %}
+    {% set chart = charts[key] %}
+    <section class="chart-card">
+      <h2>{{ title }}</h2>
+      {% if chart.rows %}
+        <div class="chart-box" style="height: {{ 3 + chart.rows|length * 2 }}rem">
+          <canvas data-quartiles="{{ key }}" role="img" aria-label="Widełki: {{ title }}"></canvas>
+        </div>
+        {% include "_salary_table.html" %}
+      {% else %}
+        <p class="muted">Za mało danych.</p>
+      {% endif %}
+    </section>
+  {% endfor %}
+</div>
+
+<h2>Trend tygodniowy</h2>
+<div class="chart-grid">
+  <section class="chart-card">
+    <h3>Mediana widełek</h3>
+    <div class="chart-box" style="height: 16rem"><canvas data-trend="salary" role="img" aria-label="Mediana widełek tydzień po tygodniu"></canvas></div>
+  </section>
+  <section class="chart-card">
+    <h3>Nowe oferty</h3>
+    <div class="chart-box" style="height: 16rem"><canvas data-trend="offers" role="img" aria-label="Liczba nowych ofert tydzień po tygodniu"></canvas></div>
+  </section>
+</div>
+<details class="chart-table">
+  <summary>Tabela</summary>
+  <table class="striped">
+    <thead><tr><th scope="col">Tydzień od</th><th scope="col">Ofert</th><th scope="col">Zmiana</th><th scope="col">Z widełkami</th><th scope="col">Mediana</th><th scope="col">Średnia 4 tyg.</th></tr></thead>
+    <tbody>
+      {% for w in trend %}
+        <tr><th scope="row">{{ w.week.strftime("%d.%m.%Y") }}</th><td>{{ w.offers }}</td>
+          <td>{% if w.change is not none %}{{ "%+d"|format(w.change) }}{% endif %}</td><td>{{ w.salaried }}</td>
+          <td>{{ format_salary(w.median, w.median, None) or "–" }}</td><td>{{ format_salary(w.median_4w, w.median_4w, None) or "–" }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endif %}
+
+<script type="application/json" id="market-data">{{ {"charts": charts, "trend": trend_chart}|tojson }}</script>
+<script src="{{ url_for('static', path='vendor/chart.umd.min.js') }}" defer></script>
+<script src="{{ url_for('static', path='market.js') }}?v={{ app_version }}" defer></script>
+{% endblock %}

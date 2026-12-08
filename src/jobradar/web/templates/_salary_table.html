@@ -1,0 +1,13 @@
+{# Table view of a quartile chart (accessible alternative, exact numbers). #}
+<details class="chart-table">
+  <summary>Tabela</summary>
+  <table class="striped">
+    <thead><tr><th scope="col">{{ caption }}</th><th scope="col">Ofert</th><th scope="col">Q1</th><th scope="col">Mediana</th><th scope="col">Q3</th></tr></thead>
+    <tbody>
+      {% for row in chart.rows %}
+        <tr><th scope="row">{{ chart.labels[loop.index0] }}</th><td>{{ row.offers }}</td>
+          <td>{{ format_salary(row.q1, row.q1, None) }}</td><td><strong>{{ format_salary(row.median, row.median, None) }}</strong></td><td>{{ format_salary(row.q3, row.q3, None) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</details>

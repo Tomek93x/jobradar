@@ -172,3 +172,15 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
 .share-value { margin-left: 0.5rem; font-size: 0.85rem; }
 .tags-line .tech-tag { margin: 0 0.25rem 0.25rem 0; display: inline-block; }
 .scope-toggle a.scope-extra { border-style: dashed; margin-left: auto; }
+
+/* Market page */
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
+.stat { margin: 0 0 1rem; padding: 1rem; }
+.stat small { display: block; color: var(--pico-muted-color); }
+.stat strong { font-size: 1.6rem; }
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1rem; }
+.chart-card { margin: 0; }
+.chart-card h2, .chart-card h3 { font-size: 1rem; margin-bottom: 0.5rem; }
+.chart-box { position: relative; min-height: 8rem; }
+.chart-table { font-size: 0.85rem; margin-top: 0.5rem; }
+.scope-toggle a.scope-gap { margin-left: auto; }

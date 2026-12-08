@@ -108,6 +108,29 @@ odmowa.
 - **Dane:** tabele `applications` (wpis per użytkownik i oferta, unikalny) oraz
   `application_events` (historia). Usunięcie gościa usuwa też jego tracker (kaskada).
 
+## Technologie, braki w CV i rynek
+- **Ekstrakcja technologii** (`jobradar/skills/`):
+  - słownik ok. 150 technologii z synonimami („Postgres” = PostgreSQL, „k8s” = Kubernetes),
+    z listą tagów, które technologiami nie są (języki obce, B2B, Agile);
+  - niejednoznaczne słowa („Go”, „R”, polskie „jest”) są rozpoznawane tylko jako tagi,
+    nigdy z wolnego tekstu;
+  - tagi nieznane słownikowi trafiają do LLM partiami, z limitem na uruchomienie;
+    odpowiedź (także „to nie technologia”) jest cache'owana w tabeli `tech_aliases`, więc
+    o ten sam tag model nie jest pytany drugi raz;
+  - wynik trafia do `job_offers.skills`; worker uzupełnia nowe i zmienione oferty co
+    godzinę, a ręcznie robi to `jobradar skills [--reset]`.
+- **Braki w CV** (`/app/cvs/{id}/gaps`, link przy dopasowaniach): technologie najczęstsze
+  w 50 ofertach najbliższych CV, których CV nie wymienia, z procentem ofert. Jedno zapytanie:
+  CTE z najbliższymi ofertami i `jsonb_array_elements_text`.
+- **Rynek** (`/app/market`): kwartyle widełek (miesięcznie, PLN, środek zakresu) per poziom,
+  technologia, miasto i tryb pracy oraz trend tygodniowy.
+  - SQL: `percentile_cont` (agregaty), a w funkcjach okna `rank()` (najczęstsze
+    technologie), średnia krocząca z 4 tygodni (`AVG … ROWS 3 PRECEDING`) i `lag()` (zmiana
+    tydzień do tygodnia).
+  - Strona wykonuje stałą liczbę zapytań (7), co sprawdza test.
+  - Wykresy: Chart.js z lokalnej kopii. Paleta jest sprawdzona walidatorem kontrastu
+    i daltonizmu, a każdy wykres ma widok tabeli.
+
 ## Codzienny raport
 Worker raz dziennie (`JOBRADAR_REPORT_HOUR_UTC`, domyślnie 6:00 UTC) przygotowuje raport dla
 każdego zarejestrowanego użytkownika z CV (bez gości).
@@ -283,4 +306,5 @@ Na stronie oferty ocena działa w tle, bez blokowania żądania HTTP:
 | `applications` | tracker: oferta zapisana przez użytkownika, status, notatki, data zmiany statusu i follow-upu |
 | `application_events` | historia wpisu w trackerze (utworzenie, zmiany statusu, notatki, follow-upy) |
 | `daily_reports` | codzienne raporty: dzień, próg, liczba ofert i przypomnień, kanały wysyłki, treść HTML |
+| `tech_aliases` | cache odpowiedzi LLM: nieznany tag oferty → kanoniczna technologia (albo „nie technologia”) |
 | `llm_usage` | każde wywołanie LLM: użytkownik, model, tokeny, czas (limit dzienny, koszty) |

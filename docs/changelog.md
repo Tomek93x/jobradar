@@ -2,6 +2,26 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Etap 5: braki w CV i statystyki rynku
+
+- **Ekstrakcja technologii:**
+  - słownik z synonimami i listą „nie-technologii”;
+  - LLM tylko dla tagów spoza słownika, partiami i z limitem;
+  - wynik w cache (`tech_aliases`), a skutek w `job_offers.skills`.
+- **Korekty po teście na żywych danych:** polskie „jest” liczone było jako framework Jest,
+  stąd wykluczenia z wyszukiwania w tekście i nowa pozycja „AI/ML”. Naprawiony też błąd
+  `None` zapisywanego jako JSON null zamiast SQL NULL (`none_as_null`).
+- **Strona „Braki w CV”:** technologie z 50 najlepiej dopasowanych ofert, których nie ma
+  w CV, z procentem ofert. Przełącznik prawdziwe / wszystkie.
+- **Strona „Rynek”:**
+  - kwartyle widełek (PLN, kurs NBP) per poziom, technologia, miasto i tryb pracy;
+  - trend tygodniowy ze średnią kroczącą i zmianą tydzień do tygodnia;
+  - funkcje okna `rank`, `avg over rows`, `lag`;
+  - stała liczba zapytań, sprawdzona testem; wartości kwartyli sprawdzone względem
+    `statistics.quantiles`;
+  - wykresy Chart.js z widokiem tabeli.
+- **Stopka:** „oferty demo i ich firmy są fikcyjne”, bo lokalnie są też prawdziwe oferty.
+
 ## Etap 4: codzienny raport
 
 - **Zadanie cykliczne** raz dziennie, raz na użytkownika i dzień. Zbiera nowe oferty powyżej
