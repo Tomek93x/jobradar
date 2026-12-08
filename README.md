@@ -72,7 +72,7 @@
 | src/jobradar/services/tracker.py           |       72 |        2 |       16 |        1 |     97% |  168, 174 |
 | src/jobradar/skills/\_\_init\_\_.py        |        0 |        0 |        0 |        0 |    100% |           |
 | src/jobradar/skills/dictionary.py          |       27 |        1 |        6 |        0 |     97% |       254 |
-| src/jobradar/skills/extraction.py          |       75 |        4 |       18 |        1 |     95% |53, 137-139 |
+| src/jobradar/skills/extraction.py          |       75 |        0 |       18 |        0 |    100% |           |
 | src/jobradar/skills/normalizer.py          |       46 |        8 |        6 |        0 |     77% |63, 68, 77, 96-100 |
 | src/jobradar/sources/\_\_init\_\_.py       |        0 |        0 |        0 |        0 |    100% |           |
 | src/jobradar/sources/adapters.py           |      146 |        3 |       58 |        7 |     95% |69-\>60, 86-87, 127-\>exit, 246-\>exit, 251-\>249, 253-\>246, 261 |
@@ -89,7 +89,7 @@
 | src/jobradar/web/templating.py             |       49 |        1 |       16 |        1 |     97% |        67 |
 | src/jobradar/web/tracker.py                |       77 |       22 |        8 |        1 |     66% |47-49, 58, 61, 69-70, 80-84, 102-103, 125, 141, 143-150, 162 |
 | src/jobradar/worker.py                     |       94 |       23 |        8 |        1 |     73% |39-46, 50-53, 105-\>107, 113-115, 128-132, 138-140 |
-| **TOTAL**                                  | **3490** |  **355** |  **636** |   **54** | **88%** |           |
+| **TOTAL**                                  | **3490** |  **351** |  **636** |   **53** | **88%** |           |
 
 
 ## Setup coverage badge
