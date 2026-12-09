@@ -27,5 +27,14 @@ działa bez nich w trybie zastępczym, opisanym przy każdym punkcie.
   Przed włączeniem w publicznym demo zdecyduj, czy chcesz je tam mieć
   (szczegóły: `docs/sources.md`).
   *Tryb zastępczy:* w produkcji ustaw `JOBRADAR_FETCH_SOURCES` bez `remotive`.
+- **Ewaluacja na Twoim CV.** Otwórz swoje CV, kliknij „Ocena trafności →” i oceń ofertę po
+  ofercie (najlepiej wszystkie z puli, w zakresie „Tylko prawdziwe oferty”). Potem uruchom
+  `jobradar eval --assess --output docs/evaluation.md` i zaktualizuj sekcję „Wnioski”.
+  *Tryb zastępczy:* wyniki w `docs/evaluation.md` liczone są na fikcyjnym CV demo
+  i 50 ofertach demo z etykietami przygotowanymi przy tym etapie.
+- **Pełne oceny LLM w ewaluacji.** Darmowy limit Gemini skończył się podczas pierwszego
+  przebiegu (16 z 20 ocen w top 20). Po odnowieniu limitu uruchom ponownie
+  `jobradar eval --assess --output docs/evaluation.md`. *Tryb zastępczy:* oferty bez oceny
+  zostają w kolejności embeddingów (opisane w dokumencie).
 - **CV wgrane przed poprawką PDF (fd1ced1):** mają sklejony pierwszy wiersz w tytule.
   Wgraj je ponownie. *Tryb zastępczy:* nic się nie psuje, tytuł jest tylko brzydszy.

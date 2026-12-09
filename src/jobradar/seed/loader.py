@@ -67,10 +67,18 @@ class SeedUser(BaseModel):
     cv: SeedCV
 
 
+class SeedLabels(BaseModel):
+    """Relevance labels of the demo CV for the demo offers, by offer slug (evaluation)."""
+
+    description: str
+    labels: dict[str, Annotated[int, Field(ge=0, le=2)]]
+
+
 class SeedData(BaseModel):
     companies: list[SeedCompany]
     offers: list[SeedOffer]
     demo_user: SeedUser
+    eval_labels: SeedLabels = SeedLabels(description="", labels={})
 
     @model_validator(mode="after")
     def _consistent(self) -> "SeedData":
@@ -81,6 +89,9 @@ class SeedData(BaseModel):
         slugs = [o.slug for o in self.offers]
         if len(slugs) != len(set(slugs)):
             raise ValueError("Offer slugs must be unique")
+        unknown_slugs = set(self.eval_labels.labels) - set(slugs)
+        if unknown_slugs:
+            raise ValueError(f"Labels reference unknown offers: {sorted(unknown_slugs)}")
         return self
 
 
@@ -94,4 +105,5 @@ def load_seed_data() -> SeedData:
         companies=_read_json("companies.json"),
         offers=_read_json("offers.json"),
         demo_user=_read_json("demo_user.json"),
+        eval_labels=_read_json("eval_labels.json"),
     )

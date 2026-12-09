@@ -131,6 +131,18 @@ odmowa.
   - Wykresy: Chart.js z lokalnej kopii. Paleta jest sprawdzona walidatorem kontrastu
     i daltonizmu, a każdy wykres ma widok tabeli.
 
+## Ewaluacja dopasowania
+- **Etykiety:** narzędzie „Ocena trafności” (link przy dopasowaniach CV) do ręcznego
+  oznaczania par CV–oferta: *pasuje*, *częściowo*, *nie pasuje*. Pula łączy obie metody
+  i jest ułożona neutralnie (ślepa ocena).
+- **Polecenie:** `jobradar eval` liczy nDCG@10 i P@5 dla trzech metod: same embeddingi,
+  hybryda (RRF z pełnym tekstem) oraz embeddingi z przestawieniem top 20 przez ocenę LLM.
+  - Etykiety są niepełne, więc metryki liczone są na listach skondensowanych, z odsetkiem
+    ocenionych ofert w top 10.
+  - Wyniki, metodologia i wnioski są w [docs/evaluation.md](docs/evaluation.md).
+- **Etykiety demo:** fikcyjne CV demo ma etykiety dla 50 ofert demo, ładowane przez
+  `jobradar seed`, więc pomiar da się odtworzyć jednym poleceniem.
+
 ## Wyszukiwarka hybrydowa
 Pole „Szukaj” na stronie „Wszystkie oferty” łączy dwa rankingi (`repositories/search.py`):
 - **Pełnotekstowy:** kolumna generowana `job_offers.search_vector` (tsvector) z indeksem
@@ -339,5 +351,6 @@ Na stronie oferty ocena działa w tle, bez blokowania żądania HTTP:
 | `application_events` | historia wpisu w trackerze (utworzenie, zmiany statusu, notatki, follow-upy) |
 | `daily_reports` | codzienne raporty: dzień, próg, liczba ofert i przypomnień, kanały wysyłki, treść HTML |
 | `tech_aliases` | cache odpowiedzi LLM: nieznany tag oferty → kanoniczna technologia (albo „nie technologia”) |
+| `relevance_labels` | ręczne etykiety trafności par CV–oferta (0/1/2) dla `jobradar eval` |
 | `interview_preps` | pytania na rozmowę dla pary CV–oferta (cache po hashu wejścia) |
 | `llm_usage` | każde wywołanie LLM: użytkownik, model, tokeny, czas (limit dzienny, koszty) |

@@ -23,6 +23,7 @@ from jobradar.observability.logs import configure_logging
 from jobradar.observability.middleware import RequestContextMiddleware
 from jobradar.queue import ArqJobQueue
 from jobradar.services.query_embedding import QueryEmbedder
+from jobradar.web.evaluation import router as evaluation_router
 from jobradar.web.insights import router as insights_router
 from jobradar.web.interview import router as interview_router
 from jobradar.web.reports import router as reports_router
@@ -91,6 +92,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(reports_router)
     app.include_router(insights_router)
     app.include_router(interview_router)
+    app.include_router(evaluation_router)
     app.include_router(health_router)
     app.include_router(offers_router)
     app.include_router(matches_router)

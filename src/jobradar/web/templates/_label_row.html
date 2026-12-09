@@ -1,0 +1,23 @@
+{# One offer to label: expects cv, offer, current (Relevance or None), editable, choices. #}
+<tr id="label-{{ offer.id }}" {% if current is not none %}class="labelled"{% endif %}>
+  <td><a href="{{ url_for('offer_detail', cv_id=cv.id, offer_id=offer.id) }}" target="_blank" rel="noopener">{{ offer.title }}</a><br>
+    <small class="muted">{{ offer.company.name }}{% if offer.location %} · {{ offer.location }}{% endif %}{% if offer.seniority %} · {{ offer.seniority }}{% endif %}</small><br>
+    {% for t in (offer.skills or offer.technologies)[:8] %}<span class="tech-tag">{{ t }}</span>{% endfor %}</td>
+  <td class="label-buttons">
+    {% if editable %}
+      <div role="group" aria-label="Ocena trafności">
+        {% for value, text in choices.items() %}
+          <button type="button" class="{% if current is none or current != value %}outline {% endif %}label-{{ value.value }}"
+                  aria-pressed="{{ 'true' if current == value else 'false' }}"
+                  hx-post="{{ url_for('set_label', cv_id=cv.id, offer_id=offer.id) }}"
+                  hx-vals='{"label": "{{ "" if current == value else value.value }}"}'
+                  hx-target="#label-{{ offer.id }}" hx-swap="outerHTML">{{ text }}</button>
+        {% endfor %}
+      </div>
+    {% elif current is not none %}
+      <span class="chip">{{ choices[current] }}</span>
+    {% else %}
+      <small class="muted">bez oceny</small>
+    {% endif %}
+  </td>
+</tr>

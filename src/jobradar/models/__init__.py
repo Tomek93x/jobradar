@@ -10,6 +10,7 @@ from jobradar.models.llm_usage import LlmUsage
 from jobradar.models.match import MatchResult
 from jobradar.models.offer import PUBLIC_SOURCES, SIMPLE_TS_CONFIG, JobOffer, WorkMode
 from jobradar.models.offer_link import OfferLink
+from jobradar.models.relevance import Relevance, RelevanceLabel
 from jobradar.models.report import DailyReport
 from jobradar.models.tech_alias import TechAlias
 from jobradar.models.user import User
@@ -32,6 +33,8 @@ __all__ = [
     "LlmUsage",
     "MatchResult",
     "OfferLink",
+    "Relevance",
+    "RelevanceLabel",
     "TechAlias",
     "User",
     "WorkMode",

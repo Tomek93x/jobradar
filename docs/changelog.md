@@ -2,6 +2,23 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Etap 8: ewaluacja dopasowania
+
+- **Narzędzie „Ocena trafności”:** etykiety pasuje / częściowo / nie pasuje (HTMX),
+  tabela `relevance_labels`. Pula do oceny łączy obie metody i jest ułożona neutralnie.
+  W produkcji konto demo jest tylko do odczytu, bo jest współdzielone.
+- **`jobradar eval`:** nDCG@10 i P@5 dla embeddingów, hybrydy i embeddingów z oceną LLM.
+  - Listy skondensowane (etykiety niepełne) z odsetkiem ocenionych w top 10.
+  - `--assess` dociąga brakujące oceny LLM i przy wyczerpanym limicie liczy na zapisanych.
+  - `--output` wpisuje tabelę do `docs/evaluation.md` między znaczniki.
+- **Etykiety demo:** 50 etykiet dla CV demo (kryteria w pliku), ładowane przez seed bez
+  nadpisywania zmian zrobionych w aplikacji.
+- **Wynik:** embeddingi nDCG@10 0,909, hybryda 0,782, embeddingi + LLM 0,884. Lista
+  dopasowań zostaje przy embeddingach, pełny tekst przy wyszukiwarce, a LLM jako
+  wyjaśnienie.
+- **Poprawka:** ewaluacja ładuje firmę oferty z wyprzedzeniem, bo leniwe ładowanie
+  w async wywracało polecenie. Test na pustej mapie tożsamości teraz to łapie.
+
 ## Etap 7: wyszukiwarka hybrydowa
 
 - **Pełny tekst:** kolumna generowana `search_vector` (tytuł, tagi, opis; wagi A/B/C)

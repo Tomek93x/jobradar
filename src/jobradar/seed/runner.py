@@ -4,10 +4,11 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jobradar.models import CV, Company, JobOffer, User
-from jobradar.seed.loader import SeedData
+from jobradar.models import CV, Company, JobOffer, RelevanceLabel, User
+from jobradar.seed.loader import SOURCE_URL_PREFIX, SeedData
 
 
 @dataclass
@@ -18,6 +19,7 @@ class SeedStats:
     users_created: int = 0
     cvs_created: int = 0
     cvs_updated: int = 0
+    labels_created: int = 0
 
 
 def _apply(obj: Any, fields: dict[str, Any]) -> bool:
@@ -82,11 +84,32 @@ async def seed_database(session: AsyncSession, data: SeedData) -> SeedStats:
         )
     ).scalar_one_or_none()
     if cv is None:
-        session.add(CV(user_id=user.id, title=seed_user.cv.title, content=seed_user.cv.content))
+        cv = CV(user_id=user.id, title=seed_user.cv.title, content=seed_user.cv.content)
+        session.add(cv)
         stats.cvs_created += 1
     elif _apply(cv, {"content": seed_user.cv.content}):
         cv.embedding = None
         stats.cvs_updated += 1
 
+    await session.flush()
+    stats.labels_created = await _seed_labels(session, data, cv.id)
     await session.commit()
     return stats
+
+
+async def _seed_labels(session: AsyncSession, data: SeedData, cv_id: int) -> int:
+    """Insert the demo CV's evaluation labels; labels changed in the app are kept."""
+    if not data.eval_labels.labels:
+        return 0
+    urls = {SOURCE_URL_PREFIX + slug: label for slug, label in data.eval_labels.labels.items()}
+    offers = await session.execute(
+        select(JobOffer.id, JobOffer.source_url).where(JobOffer.source_url.in_(urls))
+    )
+    rows = [{"cv_id": cv_id, "offer_id": oid, "label": urls[url or ""]} for oid, url in offers]
+    result = await session.execute(
+        insert(RelevanceLabel)
+        .values(rows)
+        .on_conflict_do_nothing(index_elements=["cv_id", "offer_id"])
+        .returning(RelevanceLabel.id)
+    )
+    return len(result.all())

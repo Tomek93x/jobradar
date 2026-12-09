@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from jobradar import cli
-from jobradar.models import CV, Company, JobOffer, User
+from jobradar.models import CV, Company, JobOffer, RelevanceLabel, User
 from jobradar.seed import SeedData, load_seed_data, seed_database
 from tests.factories import unit_vector
 
@@ -50,6 +50,30 @@ async def test_seed_creates_everything(db_session: AsyncSession) -> None:
     demo = (await db_session.execute(select(User))).scalar_one()
     assert demo.is_demo is True
     assert await _count(db_session, CV) == 1
+    assert stats.labels_created == 50  # evaluation labels of the demo CV
+
+
+async def test_seed_keeps_labels_changed_in_the_app(db_session: AsyncSession) -> None:
+    data = load_seed_data()
+    await seed_database(db_session, data)
+    label = (await db_session.execute(select(RelevanceLabel).limit(1))).scalar_one()
+    changed = (label.label + 1) % 3
+    label.label = changed
+    await db_session.commit()
+
+    stats = await seed_database(db_session, data)
+
+    assert stats.labels_created == 0
+    await db_session.refresh(label)
+    assert label.label == changed  # the seed does not overwrite the owner's judgement
+    assert await _count(db_session, RelevanceLabel) == 50
+
+
+def test_seed_labels_reference_known_offers() -> None:
+    data = load_seed_data().model_dump()
+    data["eval_labels"]["labels"]["no-such-offer"] = 1
+    with pytest.raises(ValueError, match="unknown offers"):
+        SeedData.model_validate(data)
 
 
 async def test_seed_is_idempotent(db_session: AsyncSession) -> None:

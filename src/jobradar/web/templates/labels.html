@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Ocena trafności · JobRadar{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Ocena trafności</h1>
+  <small class="muted">{{ cv.title }}</small>
+</div>
+<p>Oceń, czy oferta pasuje do tego CV. Lista łączy najlepsze oferty z obu metod dopasowania
+  (embeddingi i wyszukiwanie hybrydowe), ułożone neutralnie, bez wyników i pozycji, żeby ocena
+  nie sugerowała się rankingiem. Na tych etykietach <code>jobradar eval</code> liczy nDCG@10
+  i P@5 (wyniki: <code>docs/evaluation.md</code>). Kliknięcie wybranej oceny ją usuwa.</p>
+
+<nav class="scope-toggle" aria-label="Zakres ofert">
+  <a href="?offers=real" {% if scope == "real" %}aria-current="true"{% endif %}>Tylko prawdziwe oferty</a>
+  <a href="?offers=all" {% if scope == "all" %}aria-current="true"{% endif %}>Wszystkie (z demo)</a>
+  <a href="{{ url_for('cv_matches', cv_id=cv.id) }}?offers={{ scope }}" class="scope-gap">← dopasowania</a>
+</nav>
+
+{% if not editable %}
+  <article class="notice-limit"><p>Konto demo jest wspólne dla wszystkich odwiedzających, więc
+    tutaj etykiety są tylko do podglądu (przygotowane dla ofert demo). Własne CV możesz ocenić
+    po wgraniu go na stronie „Twoje CV”.</p></article>
+{% endif %}
+
+{% if cv.embedding is none %}
+  <article><p>Wektor CV jest jeszcze liczony. Odśwież stronę za chwilę.</p></article>
+{% elif not pool %}
+  <article><p>Brak ofert w tym zakresie.</p></article>
+{% else %}
+  <p><strong>Oceniono {{ labelled }} z {{ pool|length }}</strong></p>
+  <div class="overflow-auto">
+  <table class="striped labels-table">
+    <thead><tr><th scope="col">Oferta</th><th scope="col">Ocena</th></tr></thead>
+    <tbody>
+      {% for offer in pool %}
+        {% set current = labels.get(offer.id) %}
+        {% include "_label_row.html" %}
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endif %}
+{% endblock %}

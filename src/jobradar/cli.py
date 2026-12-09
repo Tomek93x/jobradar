@@ -3,6 +3,8 @@
 import argparse
 import asyncio
 from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
 
 from arq import create_pool
 from arq.connections import RedisSettings
@@ -14,9 +16,19 @@ from jobradar.embeddings.indexing import (
     embed_pending_offers,
     reset_embeddings,
 )
-from jobradar.observability.instrumented import instrumented_embeddings
+from jobradar.llm import LLMError
+from jobradar.models import CV
+from jobradar.observability.instrumented import instrumented_embeddings, instrumented_scorer
 from jobradar.queue import EMBED_CVS, EMBED_OFFERS, ArqJobQueue
 from jobradar.seed import load_seed_data, seed_database
+from jobradar.services.assessment import QuotaExceededError, QuotaSubject, assess_top_matches
+from jobradar.services.evaluation import (
+    LLM_RERANK,
+    evaluate,
+    labelled_cvs,
+    render_markdown,
+    write_report,
+)
 from jobradar.services.fx import latest_rates, refresh_from_nbp
 from jobradar.services.ingest import run_source
 from jobradar.skills.extraction import extract_offer_skills, reset_offer_skills
@@ -108,6 +120,40 @@ async def _skills(reset: bool) -> None:
     print(f"Extracted technologies of {total} offers")
 
 
+# LLM calls made by `jobradar eval --assess` are recorded under their own quota key.
+EVAL_QUOTA = QuotaSubject(key="cli:eval", user_id=None, limit=1000)
+
+
+async def _eval(assess: bool, output: Path | None) -> None:
+    settings = get_settings()
+    scorer = instrumented_scorer(settings)
+    try:
+        async with get_sessionmaker()() as session:
+            if assess:
+                for cv_id in await labelled_cvs(session):
+                    cv = await session.get(CV, cv_id)
+                    assert cv is not None
+                    try:
+                        await assess_top_matches(
+                            session, scorer, cv, limit=LLM_RERANK, subject=EVAL_QUOTA,
+                            max_concurrency=settings.llm_max_concurrency,
+                        )  # fmt: skip
+                    except (LLMError, QuotaExceededError) as exc:
+                        await session.rollback()
+                        print(f"CV {cv_id}: LLM unavailable ({str(exc)[:80]}), stored scores only")
+                        continue
+                    print(f"Assessed the top {LLM_RERANK} matches of CV {cv_id}")
+            report = await evaluate(session, scorer.model)
+    finally:
+        await scorer.aclose()
+        await get_engine().dispose()
+    table = render_markdown(report, generated=datetime.now(UTC).strftime("%Y-%m-%d"))
+    print(table)
+    if output is not None:
+        write_report(output, table)
+        print(f"Written to {output}")
+
+
 def _list_sources() -> None:
     settings = get_settings()
     print(f"JOBRADAR_ENVIRONMENT={settings.environment}")
@@ -145,6 +191,20 @@ def build_parser() -> argparse.ArgumentParser:
     skills.add_argument(
         "--reset", action="store_true", help="Re-extract all offers (after a dictionary change)"
     )
+    evaluation = commands.add_parser(
+        "eval", help="nDCG@10 and P@5 of the rankings against the manual relevance labels"
+    )
+    evaluation.add_argument(
+        "--assess",
+        action="store_true",
+        help=f"First assess the top {LLM_RERANK} embedding matches of each labelled CV with "
+        "the LLM (cached pairs cost nothing)",
+    )
+    evaluation.add_argument(
+        "--output",
+        type=Path,
+        help="Write the table into this Markdown file (e.g. docs/evaluation.md)",
+    )
     return parser
 
 
@@ -158,6 +218,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         asyncio.run(_embed_sync() if args.sync else _embed_enqueue())
     elif args.command == "skills":
         asyncio.run(_skills(args.reset))
+    elif args.command == "eval":
+        asyncio.run(_eval(args.assess, args.output))
     elif args.command == "rates":
         asyncio.run(_rates())
     elif args.command == "fetch":
