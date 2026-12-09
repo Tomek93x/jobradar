@@ -2,6 +2,19 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Podsumowanie: README i lista dla właściciela
+
+- **README:** sekcje „Demo”, „Co umie”, diagram architektury (Mermaid), galeria 12 zrzutów
+  (9 widoków desktop i 3 na telefon), „Decyzje techniczne”.
+- **Zrzuty:** `scripts/screenshots.py` pokazuje tylko dane demo (bez pobranych ofert
+  i prawdziwych CV), tworzy wpisy w trackerze na potrzeby zrzutu i usuwa je na końcu,
+  a na każdej stronie sprawdza przepełnienie w poziomie.
+- **Poprawka (znaleziona przez ten skrypt):** na telefonie menu po zalogowaniu poszerzało
+  stronę o 51 px. Teraz zawija się pod logo.
+- **`docs/todo-owner.md`:** uporządkowana lista z checkboxami: publiczne demo (VPS, domena,
+  GHCR, sekrety, klucz Gemini, e-mail Let's Encrypt, kopie zapasowe), decyzje, ewaluacja
+  na prawdziwym CV i opcje lokalne.
+
 ## Etap 9: przygotowanie wdrożenia
 
 - **Dockerfile produkcyjny:**

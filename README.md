@@ -6,18 +6,43 @@
 Projekt portfolio: aplikacja webowa, która **dopasowuje oferty pracy do CV** za pomocą
 embeddingów (PostgreSQL + pgvector) i **ocenia dopasowanie przez LLM**.
 
-## Jak to działa
-1. Użytkownik wgrywa CV, a aplikacja tworzy jego embedding.
-2. pgvector wyszukuje oferty najbardziej podobne semantycznie do CV.
-3. LLM ocenia najlepsze dopasowania (wynik + uzasadnienie), a docelowo pomaga napisać list motywacyjny.
+## Demo
+Publiczny adres pojawi się tu po wdrożeniu na VPS (instrukcja: [docs/deploy.md](docs/deploy.md)).
+Do tego czasu: `docker compose up --build` i http://localhost:8000. Przycisk „Wypróbuj demo”
+loguje jednym kliknięciem na konto z fikcyjnym CV i 50 fikcyjnymi ofertami.
 
-Demo działa na **przygotowanej bazie ofert** (seed), bez scrapowania na żywo.
-Konto demo pozwala zalogować się **jednym kliknięciem**.
+## Co umie
+- **Dopasowanie CV do ofert:** embeddingi CV i ofert w PostgreSQL z pgvector, ranking po
+  podobieństwie cosinusowym.
+- **Ocena AI:** LLM (Gemini) wystawia wynik 0–100 z mocnymi stronami, brakami i uzasadnieniem.
+  Działa w tle (arq), z cache po hashu wejścia i dziennym limitem.
+- **Wyszukiwarka hybrydowa:** pełny tekst Postgresa i wektory połączone przez Reciprocal
+  Rank Fusion w jednym zapytaniu SQL.
+- **Braki w CV i rynek:** technologie, których CV nie wymienia, a oferty wymagają, oraz
+  kwartyle widełek per poziom, technologia, miasto i tryb pracy (kursy NBP).
+- **Przygotowanie do rozmowy:** 10 pytań technicznych do oferty, z naciskiem na braki CV.
+- **Tracker aplikacji:** kanban z historią, notatkami i przypomnieniami o follow-upie,
+  codzienny raport (strona, e-mail, Telegram).
+- **Ewaluacja:** ręczne etykiety trafności i `jobradar eval` (nDCG@10, P@5) dla trzech metod
+  rankingu. Wyniki: [docs/evaluation.md](docs/evaluation.md).
+- **Prawdziwe oferty:** oficjalne API (Arbeitnow, Remotive, Adzuna) oraz scrapery portali
+  tylko do prywatnego, lokalnego użytku, z poszanowaniem robots.txt
+  ([docs/sources.md](docs/sources.md)).
+- **Wdrożenie:** obraz bez roota, chart Helm dla k3s z TLS, metryki Prometheus i dashboard
+  Grafany.
 
 ## Zrzuty ekranu
 | Strona startowa | Dopasowane oferty | Oferta z oceną AI |
 |---|---|---|
 | ![Strona startowa](docs/screenshots/landing-desktop.png) | ![Dopasowania](docs/screenshots/matches-desktop.png) | ![Ocena AI](docs/screenshots/offer-desktop.png) |
+
+| Wyszukiwarka hybrydowa | Rynek | Tracker |
+|---|---|---|
+| ![Wyszukiwarka: przy wynikach pozycja w rankingu słów i znaczenia](docs/screenshots/search-desktop.png) | ![Rynek: kwartyle widełek](docs/screenshots/market-desktop.png) | ![Tracker aplikacji](docs/screenshots/tracker-desktop.png) |
+
+| Pytania na rozmowę | Braki w CV | Ocena trafności (etykiety) |
+|---|---|---|
+| ![Pytania na rozmowę](docs/screenshots/interview-desktop.png) | ![Braki w CV](docs/screenshots/gaps-desktop.png) | ![Etykiety trafności](docs/screenshots/labels-desktop.png) |
 
 Na telefonie (390 px):
 
@@ -29,25 +54,66 @@ Na telefonie (390 px):
 
 Zrzuty robi `scripts/screenshots.py` (Playwright z zainstalowanym Chrome:
 `pip install -e ".[screenshots]"`, potem `python scripts/screenshots.py` przy działającej
-aplikacji). Skrypt przy okazji sprawdza, że na telefonie strona nie przewija się w poziomie.
+aplikacji z danymi seed). Skrypt pokazuje tylko dane demo, sprząta po sobie wpisy w trackerze
+i na każdej stronie sprawdza, że na telefonie nic nie wystaje w poziomie.
+
+## Architektura
+```mermaid
+flowchart LR
+    user([Przeglądarka<br/>Jinja2 + HTMX])
+
+    subgraph cluster["k3s (Helm) / docker compose"]
+        ingress[Traefik Ingress<br/>TLS cert-manager]
+        api[API<br/>FastAPI + uvicorn]
+        worker[Worker arq<br/>zadania w tle i cykliczne]
+        migrate[[Job migracji<br/>alembic upgrade head]]
+        pg[(PostgreSQL<br/>pgvector + tsvector)]
+        redis[(Redis<br/>kolejka arq)]
+        prom[Prometheus + Grafana<br/>opcjonalnie]
+    end
+
+    subgraph external["Usługi zewnętrzne"]
+        gemini[Gemini<br/>embeddingi i LLM]
+        apis[API ofert<br/>Arbeitnow, Remotive, Adzuna]
+        nbp[NBP<br/>kursy walut]
+        notify[SMTP / Telegram]
+        portals[Portale z ofertami<br/>tylko lokalnie]
+    end
+
+    user -->|HTTPS| ingress --> api
+    api -->|SQL, k-NN, RRF| pg
+    api -->|zleca zadania| redis
+    redis --> worker
+    worker --> pg
+    migrate --> pg
+    api -->|embedding zapytania| gemini
+    worker -->|embeddingi, oceny, pytania| gemini
+    worker --> apis
+    worker --> nbp
+    worker -->|codzienny raport| notify
+    worker -.->|JOBRADAR_ENVIRONMENT=local| portals
+    prom -.->|/metrics na porcie wewnętrznym| api
+    prom -.-> worker
+```
+
+- **API** renderuje strony (Jinja2 + HTMX) i wystawia REST (`/docs`). Nie czeka na LLM:
+  ocena AI i pytania na rozmowę to zadania arq, a strona odpytuje o wynik fragmentami HTMX.
+- **Worker** liczy embeddingi, oceny i pytania, a cyklicznie: pobiera oferty, kursy NBP,
+  technologie z ofert, codzienny raport i usuwa dane gości po 24 h.
+- **PostgreSQL** trzyma wszystko, także wektory (pgvector), indeks pełnotekstowy i cache
+  odpowiedzi LLM. Redis służy tylko jako kolejka.
+- **Przepływ dopasowania:** CV → embedding (worker) → k-NN po ofertach (jedno zapytanie SQL)
+  → na żądanie ocena LLM top ofert → wynik zapisany w `match_results` jako cache.
 
 ## Stack
-FastAPI (async) · SQLAlchemy 2.0 + Alembic · PostgreSQL + pgvector · Redis + arq ·
-Jinja2 + HTMX · pytest · ruff · mypy · Docker Compose · docelowo k3s + Helm na VPS.
+Python 3.12 · FastAPI (async) · SQLAlchemy 2 + Alembic · PostgreSQL 17 + pgvector · Redis + arq ·
+Jinja2 + HTMX + Pico CSS · Gemini · pytest · ruff · mypy (strict) · Docker · Helm + k3s ·
+Prometheus + Grafana · GitHub Actions.
 
 ## Status
-- [x] Szkielet projektu, `GET /health`, Docker Compose (api + postgres + redis)
-- [x] Modele bazy danych + migracje Alembic
-- [x] API ofert (CRUD): `GET/POST /offers`, `GET/PATCH/DELETE /offers/{id}`
-- [x] Seed ofert (`jobradar seed`)
-- [x] Embeddingi: dostawca Gemini lub offline `fake`, liczone w tle przez worker arq
-- [x] Wyszukiwanie wektorowe: `GET /cvs/{cv_id}/matches?limit=N` (top N ofert, cosine, dokładne k-NN)
-- [x] Ocena dopasowania przez LLM: `POST /cvs/{cv_id}/matches/assessments` (Gemini Flash, cache, limit dzienny)
-- [x] Frontend HTMX + Pico CSS: strona startowa, logowanie demo jednym kliknięciem, dopasowania, szczegóły oferty, „Oceń AI” w tle
-- [x] Autoryzacja: dopasowania tylko dla właściciela CV, demo tylko do odczytu, limit LLM dla demo na IP
-- [x] Własne CV gościa (tekst/PDF), usuwane po 24 h
-- [x] Źródła prawdziwych ofert: scrapery lokalnie, oficjalne API wszędzie, panel źródeł
-- [ ] Wdrożenie: k3s + Helm na VPS
+Wszystkie zaplanowane etapy są zrobione; historia z decyzjami w
+[docs/changelog.md](docs/changelog.md). Rzeczy wymagające właściciela (VPS, domena, klucze)
+są w [docs/todo-owner.md](docs/todo-owner.md).
 
 ## Uruchomienie lokalne
 
@@ -212,7 +278,8 @@ każdego zarejestrowanego użytkownika z CV (bez gości).
   k3s, cert-manager, sekrety, kopie zapasowe) z opisem testu na lokalnym k3d.
 
 ## Monitoring
-- **Metryki Prometheus:** API wystawia `/metrics`, a worker (osobny proces) port `9101`.
+- **Metryki Prometheus:** API wystawia `/metrics` (w Kubernetesie na osobnym, wewnętrznym
+  porcie), a worker (osobny proces) port `9101`.
   Mierzone są:
   - czas odpowiedzi per szablon trasy i status (`jobradar_http_request_duration_seconds`);
   - liczba i czas zadań workera per wynik (`jobradar_worker_jobs_total{task,status}`);
@@ -317,9 +384,8 @@ kandydatów (`hnsw.ef_search`) i dopiero na nich stosuje `WHERE`. Gdy wśród ni
 wygasłe, demo (przy „tylko prawdziwe”) albo martwe wiersze po wycofanych transakcjach,
 aktywne oferty po cichu znikały z wyników. Przy kilku tysiącach ofert pełny skan trwa
 milisekundy; indeks (z `hnsw.iterative_scan`) warto wrócić dopiero przy setkach tysięcy.
-Pilnuje tego `tests/test_matching_exact.py`.
-
-Pilnuje tego test `test_matches_query_count_is_constant`.
+Pilnuje tego `tests/test_matching_exact.py`, a stałą liczbę zapytań test
+`test_matches_query_count_is_constant`.
 Jeśli wektor CV nie jest jeszcze policzony, endpoint zwraca `409` i zleca jego obliczenie.
 
 ## Ocena dopasowania przez LLM
@@ -377,3 +443,39 @@ Na stronie oferty ocena działa w tle, bez blokowania żądania HTTP:
 | `relevance_labels` | ręczne etykiety trafności par CV–oferta (0/1/2) dla `jobradar eval` |
 | `interview_preps` | pytania na rozmowę dla pary CV–oferta (cache po hashu wejścia) |
 | `llm_usage` | każde wywołanie LLM: użytkownik, model, tokeny, czas (limit dzienny, koszty) |
+
+## Decyzje techniczne
+- **Dokładne k-NN zamiast HNSW.** Indeks przybliżony filtruje dopiero po pobraniu ok. 40
+  kandydatów, więc przy filtrach (aktywne, tylko prawdziwe) oferty potrafiły znikać z wyników.
+  Przy tysiącach ofert pełny skan trwa milisekundy; indeks ma sens przy setkach tysięcy.
+- **Reciprocal Rank Fusion w wyszukiwarce.** Wynik `ts_rank_cd` i odległość cosinusowa mają
+  różne skale; RRF łączy pozycje, a nie wyniki, więc niczego nie trzeba kalibrować. Całość to
+  jedno zapytanie SQL, bez drugiego silnika wyszukiwania (Elasticsearch byłby przesadą).
+- **Bez słownika polskiego.** Postgres go nie ma, a instalacja słownika ispell komplikuje obraz
+  i chart. Własna konfiguracja `simple` + `unaccent` i dopasowanie prefiksu pokrywają typową
+  odmianę, a resztę łapie część semantyczna.
+- **Ewaluacja na listach skondensowanych.** Etykiety są niepełne; liczenie nieocenionych ofert
+  jako nietrafionych karałoby metodę, która znajduje rzeczy spoza puli. Raport podaje więc
+  też odsetek ocenionych ofert w top 10, żeby było widać, na ilu danych stoi wynik.
+- **LLM w tle, z cache i limitem.** Ocena trwa sekundy i kosztuje, więc idzie przez arq.
+  Deterministyczne `job_id` blokuje podwójne kliknięcia, cache po hashu (prompt, model, teksty)
+  sprawia, że ta sama para nie kosztuje drugi raz, a limit jest rezerwowany pod blokadą
+  doradczą Postgresa, żeby równoległe żądania go nie przekroczyły.
+- **Fikcyjny dostawca jako domyślny.** `fake` dla embeddingów i LLM daje deterministyczne
+  wyniki offline, więc testy, CI i pierwsze uruchomienie nie potrzebują klucza.
+- **Migracje jako Job, nie hook Helma.** Hook `pre-install` ruszyłby przed Postgresem z tego
+  samego wydania. Job ma nazwę z numerem rewizji, a api i worker czekają w init containerze,
+  aż schemat osiągnie wersję, której oczekuje ich kod (`jobradar wait-for-db --migrated`).
+- **Metryki na osobnym porcie.** Ingress z prefiksem `/` wystawiłby `/metrics` publicznie;
+  osobny port widzi tylko Prometheus wewnątrz klastra.
+- **Widełki w PLN po kursie NBP.** Filtr i sortowanie porównują kwoty w jednej walucie; kurs
+  jest zapisywany w bazie raz dziennie, a waluta bez kursu nie jest zgadywana.
+- **Scrapery tylko lokalnie.** Pobieranie ze stron portali jest dozwolone wyłącznie
+  w `JOBRADAR_ENVIRONMENT=local` (pilnuje tego test), z robots.txt, uczciwym User-Agentem
+  i zatrzymaniem przy blokadzie. Publiczne demo korzysta z seeda i oficjalnych API, a pełne
+  opisy ofert nigdy nie są pokazywane.
+- **HTMX zamiast SPA.** Jeden proces, jeden język, strony renderowane na serwerze; interakcje
+  (ocena AI, tracker, etykiety) to fragmenty HTML; tracker działa też bez JavaScriptu.
+- **Wspólne konto demo i gość na 24 h.** Rekruter loguje się jednym kliknięciem, nie może
+  zmieniać ofert, limit LLM dla demo jest liczony na IP, a dane gościa (CV, adresy IP w limitach) usuwa zadanie
+  cykliczne po dobie.
