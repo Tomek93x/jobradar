@@ -3,10 +3,18 @@
 {% block content %}
 <div class="page-head">
   <h1>Wszystkie oferty</h1>
-  <small class="muted">{{ total }} {{ "oferta" if total == 1 else "ofert" }} · {{ "najwyższe widełki" if selected.sort == "salary" else "od najnowszych" }}</small>
+  <small class="muted">{% if selected.q %}{{ total }} najtrafniejszych wyników
+    <span title="słowa: wyszukiwanie pełnotekstowe, znaczenie: podobieństwo embeddingów; listy połączone metodą Reciprocal Rank Fusion">(słowa + znaczenie)</span>
+    {% else %}{{ total }} {{ "oferta" if total == 1 else "ofert" }} ·
+    {% if selected.sort == "salary" %}najwyższe widełki{% else %}od najnowszych{% endif %}{% endif %}</small>
 </div>
 
 <form method="get" action="{{ url_for('all_offers') }}" class="offer-filters">
+  <div class="offer-search" role="search">
+    <input type="search" name="q" value="{{ selected.q }}" maxlength="200" aria-label="Szukaj ofert"
+           placeholder="Szukaj: np. „backend Python Kubernetes” albo „programista danych”">
+    <button type="submit">Szukaj</button>
+  </div>
   <label>Źródło
     <select name="source">
       <option value="" {% if not selected.source %}selected{% endif %}>wszystkie (z demo)</option>
@@ -54,6 +62,7 @@
       <option value="newest" {% if selected.sort == "newest" %}selected{% endif %}>od najnowszych</option>
       <option value="salary" {% if selected.sort == "salary" %}selected{% endif %}>najwyższe widełki (PLN)</option>
     </select>
+    {% if selected.q %}<small class="muted">przy wyszukiwaniu: wg trafności</small>{% endif %}
   </label>
   <div class="filter-actions">
     <button type="submit">Filtruj</button>
@@ -75,6 +84,11 @@
       <tr>
         <td><strong>{{ offer.title }}</strong><br>
           <small>{{ offer.company.name }}{% if offer.location %} · {{ offer.location }}{% endif %}</small><br>
+          {% set hit = hits.get(offer.id) %}
+          {% if hit %}<small class="search-why">
+            {% if hit.text_rank %}<span class="chip" title="pozycja w wyszukiwaniu pełnotekstowym">słowa #{{ hit.text_rank }}</span>{% endif %}
+            {% if hit.vector_rank %}<span class="chip chip-outline" title="pozycja w wyszukiwaniu semantycznym (embeddingi)">znaczenie #{{ hit.vector_rank }}</span>{% endif %}
+          </small><br>{% endif %}
           {% include "_track_button.html" %}</td>
         <td><small>{{ work_mode_label(offer.work_mode.value) }}{% if offer.seniority %}<br>{{ offer.seniority }}{% endif %}</small></td>
         <td><small>{{ format_salary(offer.salary_min, offer.salary_max, offer.salary_currency) or "–" }}

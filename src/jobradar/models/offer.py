@@ -2,8 +2,18 @@ import enum
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Integer, String, Text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import (
+    CheckConstraint,
+    Computed,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+)
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from jobradar.db.base import Base, TimestampMixin
@@ -17,6 +27,23 @@ if TYPE_CHECKING:
 # Offers entered by hand or loaded from the seed; everything else was fetched from a job
 # source, and its full description must never be shown publicly (only used for embeddings).
 PUBLIC_SOURCES = frozenset({"manual", "seed"})
+
+# Full-text search configuration created by a migration: `simple` (no stemming, works for
+# any language, including Polish, which stock Postgres has no dictionary for) behind
+# `unaccent`, so "zrodlo" finds "źródło".
+SIMPLE_TS_CONFIG = "jobradar_simple"
+
+# Generated tsvector: the English config stems English words ("developers" -> "develop"),
+# the simple one keeps every word as written. Title weighs most (A), then the technology
+# tags (B), then the description (C).
+SEARCH_VECTOR_SQL = (
+    "setweight(to_tsvector('english'::regconfig, coalesce(title, '')), 'A') || "
+    f"setweight(to_tsvector('{SIMPLE_TS_CONFIG}'::regconfig, coalesce(title, '')), 'A') || "
+    f"setweight(jsonb_to_tsvector('{SIMPLE_TS_CONFIG}'::regconfig, technologies, "
+    "'[\"string\"]'), 'B') || "
+    "setweight(to_tsvector('english'::regconfig, coalesce(description, '')), 'C') || "
+    f"setweight(to_tsvector('{SIMPLE_TS_CONFIG}'::regconfig, coalesce(description, '')), 'C')"
+)
 
 
 class WorkMode(enum.StrEnum):
@@ -35,6 +62,7 @@ class JobOffer(TimestampMixin, Base):
         # No HNSW index on `embedding` on purpose: approximate search takes ~40 candidates
         # and only then applies WHERE (expired, demo vs real), so live offers went missing.
         # Exact k-NN over a few thousand offers takes milliseconds (docs: README, decisions).
+        Index("ix_job_offers_search_vector", "search_vector", postgresql_using="gin"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -79,6 +107,11 @@ class JobOffer(TimestampMixin, Base):
     content_hash: Mapped[str | None] = mapped_column(String(64))
     valid_through: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Full-text search (hybrid search with the embeddings); computed by Postgres. Deferred:
+    # never loaded with the offer, only used in WHERE / ORDER BY.
+    search_vector: Mapped[str] = mapped_column(
+        TSVECTOR, Computed(SEARCH_VECTOR_SQL, persisted=True), deferred=True
+    )
     # Set when the offer disappeared from its sources; expired offers are not matched.
     expired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
 

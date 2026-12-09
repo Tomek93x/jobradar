@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
 from jobradar.models import PUBLIC_SOURCES, JobOffer, WorkMode
+from jobradar.repositories.search import SearchHit, hybrid_search, text_query
 from jobradar.services.fx import latest_rates_subquery, pln_amount
 
 # Source filter value meaning "every source except the demo offers".
@@ -66,6 +67,47 @@ def _filtered(
     return query
 
 
+def _top_pln_and_base(filters: OfferFilters, now: datetime) -> tuple[Any, Select[Any]]:
+    rates = latest_rates_subquery()
+    top_pln = pln_amount(
+        func.coalesce(JobOffer.salary_max, JobOffer.salary_min),
+        JobOffer.salary_currency,
+        rates.c.rate_pln,
+    )
+    joined = select(JobOffer).outerjoin(rates, rates.c.currency == JobOffer.salary_currency)
+    return top_pln, _filtered(joined, filters, now, top_pln)
+
+
+async def search_offers(
+    session: AsyncSession,
+    filters: OfferFilters,
+    now: datetime,
+    *,
+    text: str,
+    vector: list[float] | None,
+    limit: int,
+    offset: int = 0,
+) -> tuple[list[tuple[JobOffer, SearchHit]], int]:
+    """Filtered offers ranked by hybrid search (full text + vector, RRF), best first.
+
+    Without a query vector (embedding service down) it degrades to full-text search only.
+    """
+    _, base = _top_pln_and_base(filters, now)
+    hits = await hybrid_search(session, base, tsquery=text_query(text), vector=vector)
+    page = hits[offset : offset + limit]
+    if not page:
+        return [], len(hits)
+    loaded = (
+        await session.execute(
+            select(JobOffer)
+            .where(JobOffer.id.in_([h.offer_id for h in page]))
+            .options(joinedload(JobOffer.company), selectinload(JobOffer.links))
+        )
+    ).scalars()
+    by_id = {o.id: o for o in loaded}
+    return [(by_id[h.offer_id], h) for h in page if h.offer_id in by_id], len(hits)
+
+
 async def browse_offers(
     session: AsyncSession,
     filters: OfferFilters,
@@ -80,14 +122,7 @@ async def browse_offers(
     Newest first by default; `OfferSort.SALARY` puts the best paid (in PLN) first and offers
     without a salary (or with a currency that has no NBP rate yet) last.
     """
-    rates = latest_rates_subquery()
-    top_pln = pln_amount(
-        func.coalesce(JobOffer.salary_max, JobOffer.salary_min),
-        JobOffer.salary_currency,
-        rates.c.rate_pln,
-    )
-    joined = select(JobOffer).outerjoin(rates, rates.c.currency == JobOffer.salary_currency)
-    base = _filtered(joined, filters, now, top_pln)
+    top_pln, base = _top_pln_and_base(filters, now)
     total = await session.scalar(select(func.count()).select_from(base.subquery())) or 0
     newest = (JobOffer.created_at.desc(), JobOffer.id.desc())
     order = (top_pln.desc().nulls_last(), *newest) if sort is OfferSort.SALARY else newest

@@ -191,3 +191,11 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
 .interview-questions summary { line-height: 1.4; }
 .chip { display: inline-block; font-size: 0.75rem; padding: 0.05rem 0.5rem; border-radius: 1rem;
         background: var(--pico-secondary-background); color: var(--pico-secondary-inverse); }
+
+/* Offer search */
+.offer-search { grid-column: 1 / -1; display: flex; gap: 0.5rem; }
+.offer-search input { margin: 0; flex: 1; }
+.offer-search button { margin: 0; width: auto; }
+.search-why .chip { margin-right: 0.25rem; }
+.chip-outline { background: transparent; color: var(--pico-muted-color);
+                border: 1px solid var(--pico-muted-border-color); }

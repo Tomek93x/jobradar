@@ -131,6 +131,25 @@ odmowa.
   - Wykresy: Chart.js z lokalnej kopii. Paleta jest sprawdzona walidatorem kontrastu
     i daltonizmu, a każdy wykres ma widok tabeli.
 
+## Wyszukiwarka hybrydowa
+Pole „Szukaj” na stronie „Wszystkie oferty” łączy dwa rankingi (`repositories/search.py`):
+- **Pełnotekstowy:** kolumna generowana `job_offers.search_vector` (tsvector) z indeksem
+  GIN, ranking `ts_rank_cd` z wagami: tytuł A, tagi technologii B, opis C.
+  - Konfiguracja `english` odmienia angielskie słowa („developers” → „develop”).
+  - Postgres nie ma słownika polskiego, dlatego działa własna konfiguracja
+    `jobradar_simple`, czyli `simple` za filtrem `unaccent` („zrodla” znajduje „źródła”).
+    Odmianę polską przybliża dopasowanie prefiksu: słowa od 7 liter tracą dwie ostatnie
+    litery, więc „programisty” znajduje „programista”.
+  - Słowa zapytania łączy AND.
+- **Semantyczny:** odległość cosinusowa embeddingu zapytania od embeddingów ofert.
+  Embedding zapytania ma cache LRU w procesie API. Gdy usługa embeddingów nie działa,
+  wyszukiwanie przechodzi na sam tekst.
+- **Fuzja Reciprocal Rank Fusion:** `score = Σ 1/(60 + pozycja)` po obu listach (każda
+  sięga 100 ofert). RRF nie wymaga kalibrowania wyników z dwóch różnych skal.
+  - Całość to jedno zapytanie: dwa CTE z `row_number()` i `FULL OUTER JOIN`.
+  - Filtry strony (źródło, poziom, widełki…) działają też przy wyszukiwaniu.
+  - Przy wyniku widać, skąd się wziął („słowa #2”, „znaczenie #1”).
+
 ## Przygotowanie do rozmowy
 - Przycisk na stronie oferty: model generuje 10 prawdopodobnych pytań technicznych, każde
   z tematem, uzasadnieniem („dlaczego to padnie”) i krótkimi wskazówkami do odpowiedzi.

@@ -55,7 +55,9 @@ from jobradar.repositories.offer_browse import (
     OfferSort,
     browse_offers,
     filter_options,
+    search_offers,
 )
+from jobradar.repositories.search import MAX_QUERY_CHARS, SearchHit
 from jobradar.services.assessment import (
     QuotaExceededError,
     assessment_job_id,
@@ -69,6 +71,7 @@ from jobradar.services.assessment import (
 from jobradar.services.fx import latest_rates
 from jobradar.services.guests import delete_guest, save_guest_cv
 from jobradar.services.interview import current_prep
+from jobradar.services.query_embedding import QueryEmbedder, get_query_embedder
 from jobradar.services.tracker import tracked_statuses
 from jobradar.sources.registry import statuses
 from jobradar.web.templating import templates
@@ -490,6 +493,7 @@ async def all_offers(
     user: OptionalUserDep,
     session: SessionDep,
     settings: SettingsDep,
+    embedder: Annotated[QueryEmbedder, Depends(get_query_embedder)],
     source: str | None = None,
     tech: str | None = None,
     level: str | None = None,
@@ -497,6 +501,7 @@ async def all_offers(
     salary_from: str | None = None,
     added: str | None = None,
     sort: str | None = None,
+    q: Annotated[str, Query(max_length=MAX_QUERY_CHARS)] = "",
     page: Annotated[int, Query(ge=1, le=1000)] = 1,
 ) -> HTMLResponse:
     """Every active offer with filters, newest first, with links to the original postings.
@@ -518,14 +523,29 @@ async def all_offers(
     )
     now = datetime.now(UTC)
     order = OfferSort(sort) if sort in set(OfferSort) else OfferSort.NEWEST
-    offers, total = await browse_offers(
-        session,
-        filters,
-        now,
-        limit=OFFERS_PAGE_SIZE,
-        offset=(page - 1) * OFFERS_PAGE_SIZE,
-        sort=order,
-    )
+    q = q.strip()
+    hits: dict[int, SearchHit] = {}
+    if q:  # a search query: hybrid relevance order instead of the sort option
+        found, total = await search_offers(
+            session,
+            filters,
+            now,
+            text=q,
+            vector=await embedder.embed(q),
+            limit=OFFERS_PAGE_SIZE,
+            offset=(page - 1) * OFFERS_PAGE_SIZE,
+        )
+        offers = [offer for offer, _ in found]
+        hits = {offer.id: hit for offer, hit in found}
+    else:
+        offers, total = await browse_offers(
+            session,
+            filters,
+            now,
+            limit=OFFERS_PAGE_SIZE,
+            offset=(page - 1) * OFFERS_PAGE_SIZE,
+            sort=order,
+        )
     pages = max(1, -(-total // OFFERS_PAGE_SIZE))
     query = {k: v for k, v in request.query_params.items() if k != "page"}
     query["source"] = source  # keep the effective source when paging
@@ -539,7 +559,9 @@ async def all_offers(
         pages=pages,
         filters=filters,
         selected={"source": source, "tech": tech or "", "level": level or "", "mode": mode or "",
-                  "salary_from": salary or "", "added": added or "", "sort": order.value},
+                  "salary_from": salary or "", "added": added or "", "sort": order.value,
+                  "q": q},
+        hits=hits,
         options=await filter_options(session),
         added_choices=ADDED_WITHIN,
         page_url=lambda n: f"{request.url_for('all_offers')}?{urlencode({**query, 'page': n})}",

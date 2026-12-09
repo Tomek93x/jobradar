@@ -2,6 +2,23 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Etap 7: wyszukiwarka hybrydowa
+
+- **Pełny tekst:** kolumna generowana `search_vector` (tytuł, tagi, opis; wagi A/B/C)
+  z indeksem GIN. Plan zapytania potwierdza użycie indeksu.
+- **Polski bez słownika:** konfiguracja `jobradar_simple` (`simple` + `unaccent`)
+  i dopasowanie prefiksów z lekkim przycięciem końcówek. Do tego konfiguracja `english`
+  ze stemmingiem.
+- **Fuzja:** Reciprocal Rank Fusion (k = 60) z wyszukiwaniem wektorowym, w jednym
+  zapytaniu SQL.
+- **Na stronie:** pole wyszukiwania na „Wszystkie oferty” (filtry nadal działają) i przy
+  każdym wyniku pozycja na obu listach.
+- **Odporność:** embedding zapytania ma cache LRU. Gdy API embeddingów nie odpowiada,
+  działa sam pełny tekst.
+- **Decyzja:** nie instalujemy słownika ispell dla polskiego. Wymagałby własnego obrazu
+  Postgresa, a przy ofertach pisanych w większości po angielsku i części semantycznej
+  zysk byłby niewielki.
+
 ## Etap 6: przygotowanie do rozmowy
 
 - **Pytania na rozmowę:** na stronie oferty LLM generuje 10 prawdopodobnych pytań

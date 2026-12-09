@@ -21,10 +21,12 @@ from sqlalchemy.pool import NullPool
 from jobradar.api.matches import get_match_scorer
 from jobradar.config import Settings, get_settings
 from jobradar.db.session import get_session
+from jobradar.embeddings import FakeEmbeddingProvider
 from jobradar.llm import FakeMatchScorer, MatchScorer
 from jobradar.llm.interview import FakeQuestionGenerator, get_question_generator
 from jobradar.main import create_app
 from jobradar.queue import EnqueueResult, JobQueue, JobState, get_job_queue
+from jobradar.services.query_embedding import QueryEmbedder, get_query_embedder
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TEST_SESSION_SECRET = "test-session-secret"
@@ -164,6 +166,8 @@ async def client(
     app.dependency_overrides[get_job_queue] = override_get_job_queue
     app.dependency_overrides[get_match_scorer] = lambda: match_scorer
     app.dependency_overrides[get_question_generator] = FakeQuestionGenerator
+    query_embedder = QueryEmbedder(FakeEmbeddingProvider())
+    app.dependency_overrides[get_query_embedder] = lambda: query_embedder
     app.dependency_overrides[get_settings] = lambda: app_settings
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
