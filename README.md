@@ -188,6 +188,29 @@ każdego zarejestrowanego użytkownika z CV (bez gości).
   i jako plik HTML do `reports/` (w Compose katalog jest zamontowany na hoście). Przycisk
   „Wygeneruj teraz” tworzy dzisiejszy raport bez wysyłki.
 
+## Wdrożenie (Kubernetes)
+- **Obraz produkcyjny:** wieloetapowy `Dockerfile`. Zależności są w osobnej warstwie,
+  w obrazie końcowym jest tylko virtualenv, kod i migracje. Proces działa jako użytkownik
+  bez uprawnień (UID 10001), a uvicorn ma `--proxy-headers`.
+- **Chart Helm** w `deploy/helm/jobradar`:
+  - api, worker i migracje jako Job dla każdej rewizji wydania;
+  - PostgreSQL z pgvector (StatefulSet + PVC) i Redis;
+  - Ingress z TLS przez cert-managera (Let's Encrypt), opcjonalnie Prometheus i Grafana
+    z tym samym dashboardem co w compose.
+- **Bezpieczne starty:** api i worker czekają w init container
+  (`jobradar wait-for-db --migrated`), aż migracja doprowadzi schemat do wersji, której
+  oczekuje ich kod. Sondy: `/health` (liveness) i `/ready` (baza odpowiada).
+- **Bezpieczeństwo:**
+  - sekrety tylko w obiekcie Secret tworzonym przez `kubectl`, nigdy w repozytorium;
+  - kontenery bez roota, z systemem plików tylko do odczytu i bez uprawnień
+    (`capabilities: drop ALL`);
+  - metryki API na osobnym, wewnętrznym porcie, więc `/metrics` nie wychodzi przez Ingress;
+  - scrapery portali zablokowane poza trybem `local`, demo działa na danych seed
+    i źródłach z API.
+- **CI:** `helm lint` i walidacja wyrenderowanych manifestów przez kubeconform.
+- **Instrukcja:** [docs/deploy.md](docs/deploy.md), od czystego VPS z Ubuntu (domena, DNS,
+  k3s, cert-manager, sekrety, kopie zapasowe) z opisem testu na lokalnym k3d.
+
 ## Monitoring
 - **Metryki Prometheus:** API wystawia `/metrics`, a worker (osobny proces) port `9101`.
   Mierzone są:

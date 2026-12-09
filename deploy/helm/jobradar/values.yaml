@@ -1,0 +1,111 @@
+# JobRadar Helm chart. Secrets never go into this file: see `secrets` below and docs/deploy.md.
+
+image:
+  repository: ghcr.io/tomek93x/jobradar
+  tag: ""  # defaults to the chart appVersion; use the commit SHA tag from CI for real deploys
+  pullPolicy: IfNotPresent
+imagePullSecrets: []  # e.g. [{name: ghcr}] while the GHCR package is private
+
+# Non-secret settings, passed to the api, worker and migration job as environment variables.
+config:
+  JOBRADAR_ENVIRONMENT: production  # portal scrapers are hard-blocked outside "local"
+  JOBRADAR_LOG_FORMAT: json
+  JOBRADAR_EMBEDDING_PROVIDER: gemini
+  JOBRADAR_LLM_PROVIDER: gemini
+  JOBRADAR_SESSION_HTTPS_ONLY: "true"
+  # Only sources with an official API; the demo itself runs on the seed offers.
+  JOBRADAR_FETCH_SOURCES: arbeitnow,adzuna
+  JOBRADAR_LLM_DAILY_LIMIT_PER_USER: "30"
+  JOBRADAR_LLM_DAILY_LIMIT_PER_IP: "20"
+  JOBRADAR_GUEST_CV_TTL_HOURS: "24"
+  JOBRADAR_REPORT_DIR: /app/reports
+
+secrets:
+  # Name of a Secret created with kubectl (docs/deploy.md). Keys read from it:
+  #   JOBRADAR_SESSION_SECRET (required), POSTGRES_PASSWORD (required with the bundled
+  #   Postgres; hex only, it goes into a URL), JOBRADAR_GEMINI_API_KEY, JOBRADAR_FETCH_CONTACT,
+  #   JOBRADAR_ADZUNA_APP_ID, JOBRADAR_ADZUNA_APP_KEY, JOBRADAR_ADMIN_API_TOKEN,
+  #   JOBRADAR_METRICS_TOKEN, JOBRADAR_SMTP_*, JOBRADAR_TELEGRAM_*, GRAFANA_ADMIN_PASSWORD,
+  #   JOBRADAR_DATABASE_URL (only with postgresql.enabled=false).
+  existingSecret: jobradar-secrets
+  # Local testing only (k3d): render a Secret from these values. Never commit real values.
+  create: false
+  values: {}
+
+ingress:
+  enabled: true
+  className: traefik  # the ingress controller bundled with k3s
+  host: jobradar.example.com
+  tls:
+    enabled: true
+    secretName: jobradar-tls
+    # cert-manager issues the certificate; the ClusterIssuer below or one you already have.
+    clusterIssuer: letsencrypt-prod
+  annotations: {}
+
+certManager:
+  # Create a Let's Encrypt ClusterIssuer (needs cert-manager installed in the cluster).
+  createClusterIssuer: false
+  email: ""  # required when createClusterIssuer is true (expiry notices from Let's Encrypt)
+  server: https://acme-v02.api.letsencrypt.org/directory
+
+api:
+  replicas: 1
+  # The Service is only reachable through the Ingress (Traefik), so the proxy headers of
+  # every in-cluster address are trusted. Narrow it to the pod CIDR if you expose it otherwise.
+  forwardedAllowIps: "*"
+  metricsPort: 9100  # internal; /metrics on the public port returns 404
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 512Mi}
+
+worker:
+  replicas: 1  # cron jobs have unique ids, but one worker is plenty
+  metricsPort: 9101
+  resources:
+    requests: {cpu: 50m, memory: 256Mi}
+    limits: {memory: 512Mi}
+
+migrations:
+  # A Job per release revision: `alembic upgrade head`; the api and worker wait for it.
+  seed: true  # also load the demo data (idempotent) and compute missing embeddings
+  ttlSecondsAfterFinished: 86400
+
+postgresql:
+  enabled: true  # false: an external database via JOBRADAR_DATABASE_URL in the Secret
+  image: pgvector/pgvector:pg17
+  user: jobradar
+  database: jobradar
+  storage: 5Gi
+  storageClass: ""  # k3s: local-path (default)
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1Gi}
+
+redis:
+  enabled: true  # job queue only; nothing durable is kept there
+  image: redis:7-alpine
+  resources:
+    requests: {cpu: 20m, memory: 32Mi}
+    limits: {memory: 128Mi}
+
+monitoring:
+  # Prometheus + Grafana with the JobRadar dashboard; reach them with kubectl port-forward.
+  enabled: false
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    retention: 7d
+  grafana:
+    image: grafana/grafana:11.4.0
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: {type: RuntimeDefault}
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: [ALL]}

@@ -8,6 +8,7 @@ from arq.connections import RedisSettings
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from prometheus_client import start_http_server
 from starlette.middleware.sessions import SessionMiddleware
 
 from jobradar import __version__
@@ -43,6 +44,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.match_scorer = instrumented_scorer(settings)
     app.state.question_generator = create_question_generator(settings)
     app.state.query_embedder = QueryEmbedder(instrumented_embeddings(settings))
+    if settings.api_metrics_port is not None:
+        start_http_server(settings.api_metrics_port)
     try:
         yield
     finally:

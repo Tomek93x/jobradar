@@ -2,6 +2,37 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Etap 9: przygotowanie wdrożenia
+
+- **Dockerfile produkcyjny:**
+  - wieloetapowy, z warstwą zależności oddzieloną od kodu;
+  - użytkownik bez roota ze stałym UID 10001 (dla `runAsNonRoot`);
+  - `--proxy-headers`, zaufane proxy z `FORWARDED_ALLOW_IPS`; `HEALTHCHECK`.
+- **Gotowość:** `/ready` sprawdza bazę, a `jobradar wait-for-db [--migrated]` czeka na bazę
+  i na schemat w wersji head (init containers).
+- **Metryki API na osobnym porcie** (`JOBRADAR_API_METRICS_PORT`): Ingress z prefiksem `/`
+  wystawiłby `/metrics` publicznie, a tak publiczny port zwraca 404.
+- **Chart Helm `deploy/helm/jobradar`:**
+  - api, worker (Recreate), migracje jako Job na rewizję (nie hook: przy pierwszej
+    instalacji hook ruszyłby przed Postgresem);
+  - Postgres z pgvector, Redis;
+  - Ingress Traefik z TLS z cert-managera i opcjonalnym ClusterIssuer Let's Encrypt;
+  - Secret tylko przez `existingSecret` (`secrets.create` do testów lokalnych);
+  - opcjonalnie Prometheus (wykrywanie podów, RBAC tylko w namespace) i Grafana
+    z dashboardem;
+  - `securityContext`: bez roota, system plików tylko do odczytu, `drop ALL`.
+- **Test na k3d** (k3s 1.35, Helm 4.3, cert-manager z self-signed issuerem):
+  - instalacja i upgrade działają;
+  - przez HTTPS `/health` i `/ready` dają 200, a `/metrics` 404;
+  - cookie ma flagę `Secure`, linki zaczynają się od `https://`;
+  - Prometheus widzi api i worker jako `up`.
+- **CI:** job `chart` z `helm lint` i kubeconform.
+- **`docs/deploy.md`:** VPS z Ubuntu, domena i DNS, zabezpieczenie serwera, k3s, Helm,
+  cert-manager, obraz z GHCR, sekrety, instalacja, sprawdzenie, aktualizacje i rollback,
+  kopie zapasowe, monitoring, rozwiązywanie problemów, test na k3d.
+- **Poprawka:** generator dashboardu zapisuje LF (wcześniej plik powstał z CRLF na
+  Windows) i aktualizuje kopię w chartcie, a test pilnuje, żeby obie były zgodne.
+
 ## Etap 8: ewaluacja dopasowania
 
 - **Narzędzie „Ocena trafności”:** etykiety pasuje / częściowo / nie pasuje (HTMX),

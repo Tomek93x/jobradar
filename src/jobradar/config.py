@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     metrics_token: SecretStr | None = None
     # The worker serves its own /metrics on this port (0 disables).
     worker_metrics_port: int = 9101
+    # Set in Kubernetes: the API serves metrics on this separate port (reachable only inside
+    # the cluster) and /metrics on the public port returns 404, so the Ingress never exposes it.
+    api_metrics_port: int | None = None
 
 
 @lru_cache

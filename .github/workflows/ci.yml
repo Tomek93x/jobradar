@@ -73,6 +73,33 @@ jobs:
           MINIMUM_GREEN: 85
           MINIMUM_ORANGE: 70
 
+  chart:
+    name: Helm chart
+    runs-on: ubuntu-latest
+    env:
+      KUBECONFORM_VERSION: v0.6.7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v4.3.3
+      - name: Install kubeconform
+        run: |
+          url="https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}"
+          curl -sSfL "$url/kubeconform-linux-amd64.tar.gz" | sudo tar -xz -C /usr/local/bin kubeconform
+      - name: Lint
+        env:
+          FULL: --set monitoring.enabled=true --set certManager.createClusterIssuer=true --set certManager.email=ci@example.com
+        run: |
+          helm lint deploy/helm/jobradar
+          helm lint deploy/helm/jobradar $FULL
+      - name: Validate the rendered manifests against the Kubernetes schemas
+        env:
+          FULL: --set monitoring.enabled=true --set certManager.createClusterIssuer=true --set certManager.email=ci@example.com
+        run: |
+          helm template jobradar deploy/helm/jobradar $FULL > rendered.yaml
+          kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.31.0 rendered.yaml
+
   image:
     name: Docker image
     needs: [lint, test]

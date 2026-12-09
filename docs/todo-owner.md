@@ -5,6 +5,12 @@ działa bez nich w trybie zastępczym, opisanym przy każdym punkcie.
 
 ## Otwarte
 
+- **Wdrożenie publiczne:** kup VPS (Ubuntu 24.04, 2 vCPU / 4 GB RAM) i domenę albo
+  subdomenę, ustaw rekord A na IP serwera, a potem przejdź `docs/deploy.md` krok po kroku
+  (k3s, cert-manager, sekrety, Helm). *Tryb zastępczy:* chart przetestowany lokalnie na k3d
+  (opis na końcu `docs/deploy.md`), aplikacja działa lokalnie przez docker compose.
+- **Adres demo w README:** po wdrożeniu wpisz adres w sekcji „Demo” README.
+
 - **Raport e-mailem (opcjonalnie).** W `.env` ustaw `JOBRADAR_SMTP_HOST`, `_PORT`, `_USER`,
   `_PASSWORD`, `JOBRADAR_REPORT_EMAIL_FROM` i `_TO`. Dla Gmaila: `smtp.gmail.com`, port 587,
   a hasło to *hasło aplikacji* (Konto Google, Bezpieczeństwo, Weryfikacja dwuetapowa, Hasła
@@ -18,9 +24,10 @@ działa bez nich w trybie zastępczym, opisanym przy każdym punkcie.
   pobierać bez logowania, w GitHub otwórz Packages, `jobradar`, Package settings
   i ustaw Change visibility na Public.
   *Tryb zastępczy:* `imagePullSecret` z tokenem `read:packages` (opisane w `docs/deploy.md`).
-- **`JOBRADAR_METRICS_TOKEN` w produkcji:** ustaw losowy token (np. `openssl rand -hex 32`)
-  w sekretach. *Tryb zastępczy:* bez tokenu `/metrics` jest otwarte; lokalnie to nie
-  problem, a w klastrze Ingress i tak nie wystawia `/metrics`.
+- **`JOBRADAR_METRICS_TOKEN`:** w Kubernetesie metryki są tylko na wewnętrznym porcie podów,
+  a `/metrics` przez Ingress zwraca 404, więc token jest dodatkowym zabezpieczeniem (jest
+  w poleceniu z `docs/deploy.md`, krok 7). Przy innym sposobie wystawienia (np. sam docker
+  compose za reverse proxy) ustaw go koniecznie.
 
 - **Remotive w produkcji: decyzja.** Regulamin API Remotive wymaga podania źródła, ogranicza
   zapytania do kilku dziennie i zabrania agregatorów. Lokalnie źródło jest używane co 6 h.

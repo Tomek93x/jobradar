@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "jobradar.fullname" . }}-worker
+  labels:
+    {{- include "jobradar.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  strategy: {type: Recreate}  # never two workers running the same cron during a rollout
+  selector:
+    matchLabels: {{- include "jobradar.selector" (dict "root" . "component" "worker") | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "jobradar.selector" (dict "root" . "component" "worker") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.worker.metricsPort | quote }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        {{- include "jobradar.waitForDb" (dict "root" . "migrated" true) | nindent 8 }}
+      containers:
+        - name: worker
+          image: {{ include "jobradar.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["arq", "jobradar.worker.WorkerSettings"]
+          ports:
+            - {name: metrics, containerPort: {{ .Values.worker.metricsPort }}}
+          {{- include "jobradar.env" . | nindent 10 }}
+          livenessProbe:  # the worker serves its metrics from the same process
+            httpGet: {path: /metrics, port: metrics}
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - {name: reports, mountPath: /app/reports}
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+      volumes:
+        - {name: tmp, emptyDir: {}}
+        - {name: reports, emptyDir: {}}  # reports are also stored in the database

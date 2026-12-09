@@ -1,0 +1,9 @@
+apiVersion: v2
+name: jobradar
+description: JobRadar - job offers matched to a CV (FastAPI, arq worker, Postgres with pgvector, Redis)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/Tomek93x/jobradar
+sources:
+  - https://github.com/Tomek93x/jobradar

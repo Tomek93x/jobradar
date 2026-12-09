@@ -8,3 +8,9 @@
 .ruff_cache
 tests
 reports
+deploy
+docs
+monitoring
+scripts
+.github
+.tools

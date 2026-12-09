@@ -1,0 +1,362 @@
+# Wdrożenie: VPS z k3s, domena, Helm
+
+Przewodnik krok po kroku: od czystego serwera Ubuntu do JobRadar pod własną domeną z HTTPS.
+Chart Helm jest w `deploy/helm/jobradar`. Przetestowano go lokalnie na k3d (opis na końcu):
+instalacja, upgrade, certyfikat z cert-managera, Prometheus i Grafana.
+
+Co trafia do klastra:
+
+| Komponent | Zasób | Uwagi |
+|---|---|---|
+| API (FastAPI) | Deployment + Service | uvicorn z `--proxy-headers`; `/health` (liveness), `/ready` (readiness) |
+| Worker (arq) | Deployment, strategia Recreate | zadania w tle i crony (embeddingi, oceny LLM, raporty, kursy NBP) |
+| Migracje | Job na każdą rewizję wydania | `alembic upgrade head`, seed demo, embeddingi; API i worker czekają w init container |
+| PostgreSQL + pgvector | StatefulSet + PVC | obraz `pgvector/pgvector:pg17`, dane na `local-path` (dysk VPS) |
+| Redis | Deployment | tylko kolejka zadań, bez trwałości |
+| Ingress | Traefik (wbudowany w k3s) | TLS z Let's Encrypt przez cert-managera |
+| Monitoring (opcja) | Prometheus + Grafana | dashboard JobRadar; dostęp przez `kubectl port-forward` |
+
+Sekrety nigdy nie trafiają do repozytorium ani do pliku values. Tworzysz je raz poleceniem
+`kubectl create secret` (krok 7).
+
+---
+
+## 0. Co będzie potrzebne
+
+- **VPS z Ubuntu 24.04 LTS**, minimum 2 vCPU, 4 GB RAM i 40 GB dysku. Na mniejszej maszynie
+  k3s, Postgres i aplikacja będą się dusić. Dowolny dostawca (Hetzner, OVHcloud, Contabo,
+  DigitalOcean), z publicznym adresem IPv4.
+- **Domena:** może być własna albo subdomena już posiadanej, np. `jobradar.twojadomena.pl`.
+- **Klucz Gemini API** (Google AI Studio). Bez niego ustaw `JOBRADAR_EMBEDDING_PROVIDER`
+  i `JOBRADAR_LLM_PROVIDER` na `fake`: demo działa, ale dopasowania są tylko pokazowe.
+- **Na Twoim komputerze:** `ssh`, a dla wygody także `kubectl` i `helm` (można też pracować
+  bezpośrednio na serwerze).
+
+## 1. Kupno domeny i DNS
+
+1. **Kup domenę** u dowolnego rejestratora: dla `.pl` np. OVHcloud, home.pl, nazwa.pl;
+   dla `.dev`, `.app`, `.com` np. Cloudflare Registrar albo Porkbun. Liczy się tylko to,
+   żeby panel pozwalał edytować rekordy DNS.
+2. **Rekord A** w panelu DNS kieruje nazwę na IP serwera:
+
+   | Typ | Nazwa | Wartość | TTL |
+   |---|---|---|---|
+   | A | `jobradar` (albo `@` dla całej domeny) | `IP_TWOJEGO_VPS` | 300 |
+
+   Jeśli serwer ma IPv6, dodaj też rekord AAAA. Jeśli DNS jest w Cloudflare, na czas
+   wydawania certyfikatu ustaw rekord jako *DNS only* (szara chmurka). Proxy Cloudflare
+   przechwytuje wyzwanie HTTP-01.
+3. **Sprawdź** (propagacja trwa zwykle kilka minut):
+   ```bash
+   dig +short jobradar.twojadomena.pl    # ma zwrócić IP serwera
+   ```
+
+## 2. Przygotowanie serwera
+
+Zaloguj się jako root (dane od dostawcy). Utwórz użytkownika z sudo i logowaniem kluczem:
+
+```bash
+adduser deploy && usermod -aG sudo deploy
+mkdir -p /home/deploy/.ssh && cp ~/.ssh/authorized_keys /home/deploy/.ssh/
+chown -R deploy:deploy /home/deploy/.ssh && chmod 700 /home/deploy/.ssh
+```
+
+Sprawdź w nowym terminalu, że `ssh deploy@IP` działa. Dopiero potem wyłącz logowanie hasłem
+i roota:
+
+```bash
+sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/; s/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+sudo systemctl restart ssh
+```
+
+Zapora: otwarte tylko SSH, HTTP i HTTPS. API Kubernetesa (6443) zostaje zamknięte
+z zewnątrz.
+
+```bash
+sudo ufw allow OpenSSH && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp
+sudo ufw enable
+```
+
+Automatyczne poprawki bezpieczeństwa i swap (przydaje się przy 4 GB RAM):
+
+```bash
+sudo apt update && sudo apt -y upgrade && sudo apt -y install unattended-upgrades git
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile
+sudo swapon /swapfile && echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+## 3. Instalacja k3s
+
+k3s to lekki Kubernetes w jednym pliku. Ma już Traefik (Ingress), local-path (dyski
+PVC) i load balancer na porty 80 i 443 serwera.
+
+```bash
+curl -sfL https://get.k3s.io | sh -s - --write-kubeconfig-mode 600
+sudo k3s kubectl get nodes          # STATUS: Ready
+```
+
+Konfiguracja `kubectl` dla użytkownika `deploy`:
+
+```bash
+mkdir -p ~/.kube && sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
+sudo chown deploy:deploy ~/.kube/config && chmod 600 ~/.kube/config
+kubectl get pods -A                 # traefik, coredns, local-path-provisioner: Running
+```
+
+**Opcjonalnie, `kubectl` z własnego komputera:** skopiuj `~/.kube/config` z serwera na swój
+komputer. Port 6443 jest zamknięty, więc łącz się przez tunel SSH: najpierw
+`ssh -N -L 6443:127.0.0.1:6443 deploy@IP`, a w skopiowanym pliku zostaw
+`server: https://127.0.0.1:6443`.
+
+## 4. Helm
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+helm version
+```
+
+(Chart testowano z Helm 4.3; używa wyłącznie składni zgodnej z Helm 3.)
+
+## 5. cert-manager (certyfikaty Let's Encrypt)
+
+```bash
+helm install cert-manager oci://quay.io/jetstack/charts/cert-manager \
+  --namespace cert-manager --create-namespace --set crds.enabled=true --wait
+kubectl -n cert-manager get pods    # 3 pody Running
+```
+
+ClusterIssuer (konto ACME) utworzy chart JobRadar, jeśli podasz e-mail w kroku 8
+(`certManager.createClusterIssuer=true`). Na ten adres Let's Encrypt wysyła ostrzeżenia
+o wygasających certyfikatach.
+
+## 6. Obraz aplikacji
+
+CI buduje obraz przy każdym pushu do `main` i publikuje go w GHCR:
+- `ghcr.io/tomek93x/jobradar:latest`;
+- `ghcr.io/tomek93x/jobradar:sha-<7 znaków commita>`.
+
+Do wdrożeń używaj tagu `sha-…`: wiadomo wtedy dokładnie, który kod działa, a rollback jest
+prosty.
+
+**Obraz publiczny (zalecane):** na GitHubie otwórz Packages, `jobradar`, Package settings
+i ustaw Change visibility na Public. Serwer pobierze obraz bez logowania.
+
+**Obraz prywatny:** utwórz token (GitHub, Settings, Developer settings, Personal access
+tokens (classic), uprawnienie `read:packages`), a potem:
+
+```bash
+kubectl create namespace jobradar
+read -rs GHCR_TOKEN   # wklej token; nie trafi do historii powłoki
+kubectl -n jobradar create secret docker-registry ghcr \
+  --docker-server=ghcr.io --docker-username=TWOJ_LOGIN_GITHUB --docker-password="$GHCR_TOKEN"
+unset GHCR_TOKEN
+```
+
+W kroku 8 dodaj wtedy `--set "imagePullSecrets[0].name=ghcr"`.
+
+## 7. Sekrety
+
+Wszystkie sekrety są w jednym obiekcie Secret `jobradar-secrets`. Wartości generujesz albo
+wklejasz przez `read -rs`, więc nie zostają w historii powłoki ani w żadnym pliku.
+
+```bash
+kubectl create namespace jobradar 2>/dev/null || true
+read -rs GEMINI_KEY        # klucz z Google AI Studio (Enter, jeśli używasz trybu fake)
+read -r CONTACT            # e-mail kontaktowy do User-Agenta pobierania ofert z API
+
+kubectl -n jobradar create secret generic jobradar-secrets \
+  --from-literal=JOBRADAR_SESSION_SECRET="$(openssl rand -hex 32)" \
+  --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 24)" \
+  --from-literal=JOBRADAR_GEMINI_API_KEY="$GEMINI_KEY" \
+  --from-literal=JOBRADAR_FETCH_CONTACT="$CONTACT" \
+  --from-literal=JOBRADAR_METRICS_TOKEN="$(openssl rand -hex 32)" \
+  --from-literal=GRAFANA_ADMIN_PASSWORD="$(openssl rand -hex 12)"
+unset GEMINI_KEY CONTACT
+```
+
+- `POSTGRES_PASSWORD` musi zawierać tylko znaki hex (trafia do adresu bazy w URL). Hasło
+  zapisuje się w bazie przy pierwszym starcie Postgresa. Późniejsza zmiana sekretu tego
+  hasła nie zmieni: najpierw `ALTER USER` w bazie.
+- Opcjonalne klucze dopisujesz tak samo albo później przez
+  `kubectl -n jobradar edit secret jobradar-secrets` (wartości w base64):
+  - `JOBRADAR_ADZUNA_APP_ID` i `JOBRADAR_ADZUNA_APP_KEY` (źródło Adzuna);
+  - `JOBRADAR_SMTP_*` i `JOBRADAR_REPORT_EMAIL_*` (raport e-mailem);
+  - `JOBRADAR_TELEGRAM_BOT_TOKEN` i `JOBRADAR_TELEGRAM_CHAT_ID`.
+
+  Po zmianie zrestartuj pody:
+  `kubectl -n jobradar rollout restart deploy/jobradar-api deploy/jobradar-worker`.
+- Odczyt hasła Grafany:
+  `kubectl -n jobradar get secret jobradar-secrets -o jsonpath='{.data.GRAFANA_ADMIN_PASSWORD}' | base64 -d`.
+
+## 8. Instalacja JobRadar
+
+Pobierz chart (repozytorium jest publiczne) i przygotuj plik z ustawieniami. Plik nie
+zawiera sekretów, ale trzymaj go poza repozytorium:
+
+```bash
+git clone https://github.com/Tomek93x/jobradar.git && cd jobradar
+cat > ~/jobradar-values.yaml <<'EOF'
+image:
+  tag: sha-abc1234                # tag z GHCR (krok 6)
+ingress:
+  host: jobradar.twojadomena.pl   # domena z kroku 1
+certManager:
+  createClusterIssuer: true
+  email: twoj@email.pl            # powiadomienia Let's Encrypt
+config:                          # łączone z domyślnymi z values.yaml
+  JOBRADAR_FETCH_SOURCES: arbeitnow   # tylko źródła z oficjalnym API (docs/sources.md)
+monitoring:
+  enabled: false                  # true: Prometheus + Grafana w klastrze
+EOF
+
+helm upgrade --install jobradar deploy/helm/jobradar -n jobradar -f ~/jobradar-values.yaml --wait --timeout 10m
+```
+
+Kolejność startu:
+1. Postgres i Redis wstają.
+2. Job `jobradar-migrate-1` czeka na bazę, migruje, ładuje dane demo i liczy embeddingi.
+3. API i worker czekają w init container (`jobradar wait-for-db --migrated`), aż schemat
+   będzie aktualny, i dopiero wtedy startują.
+
+Mapa `config` łączy się z domyślną z `deploy/helm/jobradar/values.yaml` (tryb produkcyjny,
+Gemini, logi JSON, cookie tylko przez HTTPS). Podajesz tylko to, co ma być inne; klucz
+usuwasz wartością `null`.
+
+## 9. Sprawdzenie
+
+```bash
+kubectl -n jobradar get pods                          # wszystko Running, migrate: Completed
+kubectl -n jobradar logs job/jobradar-migrate-1 -c migrate
+kubectl -n jobradar get certificate                   # READY: True (zwykle w ciągu minuty)
+curl -I https://jobradar.twojadomena.pl/health        # HTTP/2 200
+```
+
+Otwórz domenę w przeglądarce i kliknij „Wypróbuj demo”.
+
+- Strona `Źródła` powinna pokazywać portale jako niedostępne. Scrapery są zablokowane poza
+  `JOBRADAR_ENVIRONMENT=local`, w produkcji działają tylko źródła z API.
+- `https://…/metrics` zwraca 404: metryki są dostępne tylko na wewnętrznym porcie podów.
+
+## 10. Aktualizacje i rollback
+
+Nowa wersja to nowy tag obrazu:
+
+```bash
+cd ~/jobradar && git pull                      # zmiany w chartcie (jeśli są)
+helm upgrade jobradar deploy/helm/jobradar -n jobradar -f ~/jobradar-values.yaml \
+  --set image.tag=sha-NOWYTAG --wait --timeout 10m
+```
+
+- Każda rewizja dostaje nowy Job migracji.
+- Pody API wymieniane są po kolei: nowe zaczynają przyjmować ruch dopiero po migracji
+  i udanym `/ready`.
+- Cofnięcie:
+  ```bash
+  helm history jobradar -n jobradar
+  helm rollback jobradar <REWIZJA> -n jobradar
+  ```
+  Rollback nie cofa migracji bazy. Jeśli nowa wersja zmieniała schemat, najpierw sprawdź
+  migrację w dół (`alembic downgrade`) na kopii bazy.
+
+## 11. Kopie zapasowe bazy
+
+Dane są na dysku VPS (PVC `data-jobradar-postgres-0`, local-path). Najprostsza kopia to
+codzienny `pg_dump` z crona na serwerze:
+
+```bash
+mkdir -p ~/backups
+cat > ~/backup-jobradar.sh <<'EOF'
+#!/bin/sh
+set -e
+kubectl -n jobradar exec jobradar-postgres-0 -- pg_dump -U jobradar -Fc jobradar > ~/backups/jobradar-$(date +%F).dump
+find ~/backups -name 'jobradar-*.dump' -mtime +14 -delete
+EOF
+chmod +x ~/backup-jobradar.sh
+(crontab -l 2>/dev/null; echo "15 3 * * * $HOME/backup-jobradar.sh") | crontab -
+```
+
+- Kopie kopiuj też poza serwer, np. `rsync` na własny komputer albo do object storage
+  dostawcy.
+- Przywrócenie:
+  `kubectl -n jobradar exec -i jobradar-postgres-0 -- pg_restore -U jobradar -d jobradar --clean < plik.dump`.
+
+## 12. Monitoring (opcjonalnie)
+
+Włącz `monitoring.enabled: true` w values i wykonaj `helm upgrade`.
+
+- Prometheus znajduje pody wydania przez API Kubernetesa. Uprawnienia ma tylko do
+  odczytu podów w tej przestrzeni nazw.
+- Grafana nie jest wystawiona do internetu. Wejście przez tunel:
+  ```bash
+  # na serwerze
+  kubectl -n jobradar port-forward svc/jobradar-grafana 3000:3000
+  # na swoim komputerze
+  ssh -N -L 3000:127.0.0.1:3000 deploy@IP
+  ```
+  Potem otwórz http://localhost:3000 (login `admin`, hasło z kroku 7). Dashboard
+  „JobRadar” otwiera się jako strona startowa.
+- Dane Prometheusa trzymane są 7 dni, na dysku tymczasowym poda (giną przy jego
+  restarcie). Do podglądu bieżącego stanu to wystarcza.
+
+## Rozwiązywanie problemów
+
+| Objaw | Przyczyna i rozwiązanie |
+|---|---|
+| Certyfikat długo `READY: False` | `kubectl describe certificate -n jobradar` i `kubectl -n jobradar get challenges`. Najczęściej DNS nie wskazuje jeszcze serwera, port 80 jest zamknięty (ufw albo zapora dostawcy) albo proxy Cloudflare jest włączone. |
+| `ImagePullBackOff` | Obraz prywatny bez `imagePullSecrets` (krok 6) albo literówka w tagu. |
+| Pody API wiszą na `Init:0/1` | Czekają na migrację: `kubectl -n jobradar logs job/jobradar-migrate-<N> -c migrate`. Błąd hasła bazy: sekret zmieniony po pierwszym starcie Postgresa (krok 7). |
+| Job migracji `CreateContainerConfigError` | Brak klucza w sekrecie (`POSTGRES_PASSWORD`, `JOBRADAR_SESSION_SECRET`): `kubectl -n jobradar describe pod <pod>`. |
+| Brak ocen AI, błędy 429 w logach workera | Limit darmowego API Gemini. Limity aplikacji: `JOBRADAR_LLM_DAILY_LIMIT_*` w `config`. |
+| Mało pamięci | `kubectl top pods -n jobradar`, ewentualnie zmniejsz `resources` albo dodaj swap (krok 2). |
+
+## Test lokalny na k3d
+
+Ten sam chart da się uruchomić lokalnie na k3d (k3s w Dockerze) z wbudowanym Traefikiem.
+Konfiguracja k3d trafia do osobnego pliku, więc Twój domyślny kubeconfig zostaje bez zmian.
+
+```bash
+docker build -t jobradar:prod .
+k3d cluster create jobradar -p "8081:80@loadbalancer" -p "8443:443@loadbalancer" \
+  --kubeconfig-update-default=false --kubeconfig-switch-context=false --wait
+k3d kubeconfig get jobradar > .tools/kubeconfig && export KUBECONFIG=$PWD/.tools/kubeconfig
+k3d image import jobradar:prod -c jobradar
+
+helm install cert-manager oci://quay.io/jetstack/charts/cert-manager -n cert-manager \
+  --create-namespace --set crds.enabled=true --wait
+kubectl apply -f - <<'EOF'
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata: {name: selfsigned}
+spec: {selfSigned: {}}
+EOF
+```
+
+Plik `values-k3d.yaml` (poza repozytorium; sekrety testowe tylko lokalnie):
+
+```yaml
+image: {repository: jobradar, tag: prod, pullPolicy: Never}
+config: {JOBRADAR_EMBEDDING_PROVIDER: fake, JOBRADAR_LLM_PROVIDER: fake}
+ingress:
+  host: jobradar.localhost
+  tls: {enabled: true, secretName: jobradar-tls, clusterIssuer: selfsigned}
+secrets:
+  create: true
+  values: {JOBRADAR_SESSION_SECRET: test1, POSTGRES_PASSWORD: abc123, GRAFANA_ADMIN_PASSWORD: test}
+monitoring: {enabled: true}
+```
+
+```bash
+helm install jobradar deploy/helm/jobradar -n jobradar --create-namespace -f values-k3d.yaml --wait
+curl -k https://jobradar.localhost:8443/health
+k3d cluster delete jobradar
+```
+
+**Wynik testu z 9.12.2026 (k3s v1.35, Helm 4.3):**
+- **Pierwsza instalacja:** wszystkie pody Ready, Job migracji zakończony (migracje,
+  50 ofert demo, embeddingi), certyfikat wydany. Przez HTTPS: `/health` i `/ready`
+  zwracają 200, a `/metrics` 404.
+- **Proxy:** cookie sesji ma flagę `Secure`, linki aplikacji zaczynają się od `https://`,
+  czyli nagłówki proxy działają.
+- **Monitoring:** Prometheus widzi cele `api` i `worker` jako `up`.
+- **Upgrade do rewizji 2:** nowy Job migracji, dwie repliki API, seed bez zmian
+  (idempotentny).

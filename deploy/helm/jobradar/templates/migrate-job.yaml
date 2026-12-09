@@ -1,0 +1,46 @@
+{{- /*
+A new Job for every release revision (Jobs are immutable). Not a Helm hook on purpose: on the
+first install a pre-install hook would run before the bundled Postgres exists. The api and
+worker wait in an init container until the schema is at the revision their image expects.
+*/ -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "jobradar.fullname" . }}-migrate-{{ .Release.Revision }}
+  labels:
+    {{- include "jobradar.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrate
+spec:
+  backoffLimit: 4
+  ttlSecondsAfterFinished: {{ .Values.migrations.ttlSecondsAfterFinished }}
+  template:
+    metadata:
+      labels: {{- include "jobradar.selector" (dict "root" . "component" "migrate") | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        {{- include "jobradar.waitForDb" (dict "root" . "migrated" false) | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "jobradar.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["sh", "-c"]
+          args:
+            - >-
+              alembic upgrade head
+              {{- if .Values.migrations.seed }}
+              && jobradar seed && jobradar embed --sync
+              {{- end }}
+          {{- include "jobradar.env" . | nindent 10 }}
+          securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+      volumes:
+        - {name: tmp, emptyDir: {}}

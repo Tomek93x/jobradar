@@ -1,0 +1,13 @@
+JobRadar {{ .Chart.AppVersion }} ({{ include "jobradar.image" . }})
+
+1. Migrations: kubectl -n {{ .Release.Namespace }} logs job/{{ include "jobradar.fullname" . }}-migrate-{{ .Release.Revision }} -f
+2. Pods:       kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+{{- if .Values.ingress.enabled }}
+3. Address:    {{ if .Values.ingress.tls.enabled }}https{{ else }}http{{ end }}://{{ .Values.ingress.host }}
+{{- if .Values.ingress.tls.enabled }}
+   Certificate: kubectl -n {{ .Release.Namespace }} get certificate {{ .Values.ingress.tls.secretName }}
+{{- end }}
+{{- end }}
+{{- if .Values.monitoring.enabled }}
+4. Grafana:    kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "jobradar.fullname" . }}-grafana 3000:3000
+{{- end }}

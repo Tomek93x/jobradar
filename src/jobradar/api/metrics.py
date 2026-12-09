@@ -16,6 +16,8 @@ async def metrics(
     settings: Annotated[Settings, Depends(get_settings)],
     authorization: Annotated[str | None, Header()] = None,
 ) -> Response:
+    if settings.api_metrics_port is not None:  # served on the internal port instead
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
     if settings.metrics_token is not None:
         expected = f"Bearer {settings.metrics_token.get_secret_value()}"
         if authorization is None or not secrets.compare_digest(authorization, expected):

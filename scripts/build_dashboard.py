@@ -8,7 +8,10 @@ import json
 from pathlib import Path
 from typing import Any
 
-OUT = Path(__file__).resolve().parents[1] / "monitoring/grafana/dashboards/jobradar.json"
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "monitoring/grafana/dashboards/jobradar.json"
+# The Helm chart ships the same dashboard (it can only read files inside the chart).
+CHART_COPY = ROOT / "deploy/helm/jobradar/files/grafana-dashboard.json"
 DS = {"type": "prometheus", "uid": "prometheus"}
 _next_id = iter(range(1, 100))
 
@@ -199,5 +202,10 @@ dashboard = {
 }  # fmt: skip
 
 if __name__ == "__main__":
-    OUT.write_text(json.dumps(dashboard, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"wrote {OUT}")
+    for path in (OUT, CHART_COPY):
+        path.write_text(
+            json.dumps(dashboard, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        print(f"wrote {path}")

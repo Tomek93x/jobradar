@@ -10,6 +10,7 @@ from arq import create_pool
 from arq.connections import RedisSettings
 
 from jobradar.config import get_settings
+from jobradar.db.readiness import head_revision, wait_for_database
 from jobradar.db.session import get_engine, get_sessionmaker
 from jobradar.embeddings.indexing import (
     embed_pending_cvs,
@@ -154,6 +155,16 @@ async def _eval(assess: bool, output: Path | None) -> None:
         print(f"Written to {output}")
 
 
+async def _wait_for_db(migrated: bool, wait_seconds: float) -> None:
+    engine = get_engine()
+    try:
+        expected = head_revision() if migrated else None
+        await wait_for_database(engine, expected_revision=expected, wait_seconds=wait_seconds)
+    finally:
+        await engine.dispose()
+    print("Database ready" + (" and migrated" if migrated else ""))
+
+
 def _list_sources() -> None:
     settings = get_settings()
     print(f"JOBRADAR_ENVIRONMENT={settings.environment}")
@@ -205,6 +216,13 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Write the table into this Markdown file (e.g. docs/evaluation.md)",
     )
+    wait = commands.add_parser(
+        "wait-for-db", help="Wait until the database answers (init containers in Kubernetes)"
+    )
+    wait.add_argument(
+        "--migrated", action="store_true", help="Also wait until it is at the newest migration"
+    )
+    wait.add_argument("--timeout", type=float, default=300, help="Seconds (default 300)")
     return parser
 
 
@@ -218,6 +236,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         asyncio.run(_embed_sync() if args.sync else _embed_enqueue())
     elif args.command == "skills":
         asyncio.run(_skills(args.reset))
+    elif args.command == "wait-for-db":
+        try:
+            asyncio.run(_wait_for_db(args.migrated, args.timeout))
+        except TimeoutError as exc:
+            raise SystemExit(f"Database not ready: {exc}") from exc
     elif args.command == "eval":
         asyncio.run(_eval(args.assess, args.output))
     elif args.command == "rates":

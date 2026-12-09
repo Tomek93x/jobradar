@@ -106,6 +106,13 @@ async def test_metrics_endpoint_requires_the_token_when_set(
     assert (await client.get("/metrics", headers=right)).status_code == 200
 
 
+async def test_metrics_leave_the_public_port_when_an_internal_one_is_set(
+    client: AsyncClient, app_settings: Settings
+) -> None:
+    app_settings.api_metrics_port = 9100  # Kubernetes: Prometheus scrapes the pod port
+    assert (await client.get("/metrics")).status_code == 404
+
+
 # --- LLM and embeddings ---
 
 
@@ -201,6 +208,8 @@ def test_dashboard_is_generated_and_uses_existing_metrics() -> None:
 
     stored = json.loads(module.OUT.read_text(encoding="utf-8"))
     assert stored == module.dashboard, "run: python scripts/build_dashboard.py"
+    chart_copy = json.loads(module.CHART_COPY.read_text(encoding="utf-8"))
+    assert chart_copy == module.dashboard, "run: python scripts/build_dashboard.py"
 
     exprs = [t["expr"] for p in stored["panels"] for t in p.get("targets", [])]
     used = {m for e in exprs for m in re.findall(r"jobradar_[a-z_]+", e)}
