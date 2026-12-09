@@ -140,6 +140,11 @@ footer { color: var(--pico-muted-color); padding-block: 2rem; }
   .assessment-score .score-value { font-size: 2rem; }
   .cta, .cta-row > a { width: 100%; text-align: center; }
   body > header nav ul:last-child li { padding-inline: 0.35rem; }
+  /* The links wrap under the logo instead of widening the page. */
+  body > header nav { flex-wrap: wrap; }
+  body > header nav ul:last-child { flex-wrap: wrap; row-gap: 0; }
+  body > header nav ul:last-child li { padding-block: 0.2rem; }
+  body > header nav ul:first-child li { padding-bottom: 0; }
 }
 
 /* Application tracker */
