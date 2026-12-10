@@ -45,7 +45,7 @@
           {% if totals and totals.last_run %}
             {% set run = totals.last_run %}
             {{ run.started_at.strftime("%d.%m %H:%M") }} · <span class="run-{{ run.status }}">{{ run.status }}</span>
-            {% if run.stop_reason %}<br><small class="muted">{{ run.stop_reason }}</small>{% endif %}
+            {% if run.stop_reason and (local or run.status != "skipped") %}<br><small class="muted">{{ run.stop_reason }}</small>{% endif %}
           {% else %}<span class="muted">jeszcze nie</span>{% endif %}
         </td>
       </tr>
@@ -75,7 +75,7 @@
         <td>{{ run.requests }}</td><td>{{ run.offers_seen }}</td><td>{{ run.created }}</td>
         <td>{{ run.updated }}</td><td>{{ run.linked }}</td><td>{{ run.expired }}</td>
         <td>{{ run.errors }}</td>
-        <td><small>{{ run.stop_reason or "" }}</small></td>
+        <td><small>{{ run.stop_reason if run.stop_reason and (local or run.status != "skipped") else "" }}</small></td>
       </tr>
     {% endfor %}
   </tbody>

@@ -38,6 +38,9 @@ async def test_panel_shows_status_reasons_totals_and_history(
             FetchRun(source="nofluffjobs", started_at=now, status="stopped",
                      stop_reason="blokada: HTTP 429 z https://nofluffjobs.com/pl/backend",
                      disabled_until=now + timedelta(hours=5)),
+            FetchRun(source="justjoinit", started_at=now, status="skipped",
+                     stop_reason="Just Join IT: scrapery portali działają tylko przy "
+                                 "JOBRADAR_ENVIRONMENT=local."),
         ]
     )  # fmt: skip
     await db_session.flush()
