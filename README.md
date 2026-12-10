@@ -119,6 +119,8 @@ Prometheus + Grafana · GitHub Actions.
 Wszystkie zaplanowane etapy są zrobione; historia z decyzjami w
 [docs/changelog.md](docs/changelog.md). Rzeczy wymagające właściciela (VPS, domena, klucze)
 są w [docs/todo-owner.md](docs/todo-owner.md).
+Pytania, które można zadać o ten projekt, z odpowiedziami opartymi na kodzie:
+[docs/interview.md](docs/interview.md).
 
 ## Uruchomienie lokalne
 
