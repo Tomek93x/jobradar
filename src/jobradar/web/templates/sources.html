@@ -3,10 +3,10 @@
 {% block content %}
 <div class="page-head">
   <h1>Źródła ofert</h1>
-  <small class="muted">środowisko: <code>{{ environment }}</code> · oferty na kilku portalach: {{ duplicates }}</small>
+  <small class="muted">{% if local %}środowisko: <code>{{ environment }}</code> · {% endif %}oferty na kilku portalach: {{ duplicates }}</small>
 </div>
 
-<p class="muted"><small>Scrapery portali działają tylko lokalnie (<code>JOBRADAR_ENVIRONMENT=local</code>),
+<p class="muted"><small>Scrapery portali działają tylko lokalnie{% if local %} (<code>JOBRADAR_ENVIRONMENT=local</code>){% else %}, u autora projektu; publiczne demo korzysta tylko z oficjalnych API{% endif %},
   z poszanowaniem robots.txt, bez cookies i bez obchodzenia zabezpieczeń. Po blokadzie (403, 429,
   CAPTCHA) źródło jest wyłączane do północy. Pełne opisy pobranych ofert służą tylko do embeddingów.</small></p>
 
@@ -33,10 +33,10 @@
           {% elif status.available and status.enabled %}
             <span class="badge badge-ok">aktywne</span>
           {% elif status.available %}
-            <span class="badge">wyłączone w .env</span>
+            <span class="badge">wyłączone{% if local %} w .env{% endif %}</span>
           {% else %}
             <span class="badge badge-off">niedostępne</span>
-            <br><small class="muted">{{ status.reason }}</small>
+            <br><small class="muted">{% if local %}{{ status.reason }}{% elif info.unavailable_reason %}{{ info.unavailable_reason }}{% elif info.kind.value == "portal" %}scraper działa tylko lokalnie, u autora projektu{% else %}wkrótce{% endif %}</small>
           {% endif %}
         </td>
         <td>{{ totals.active_offers if totals else 0 }} / {{ totals.expired_offers if totals else 0 }}</td>
@@ -82,7 +82,8 @@
 </table>
 </div>
 {% else %}
-  <article><p>Jeszcze nic nie pobrano. Uruchom <code>jobradar fetch --source NAZWA</code> albo poczekaj
-    na zadanie cykliczne workera (co godzinę).</p></article>
+  <article><p>Jeszcze nic nie pobrano. {% if local %}Uruchom <code>jobradar fetch --source NAZWA</code> albo poczekaj
+    na zadanie cykliczne workera (co godzinę).{% else %}Oferty są pobierane automatycznie co godzinę,
+    zajrzyj tu za chwilę.{% endif %}</p></article>
 {% endif %}
 {% endblock %}

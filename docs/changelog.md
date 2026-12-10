@@ -2,6 +2,18 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Demo produkcyjne: prawdziwe oferty i teksty dla odwiedzających
+
+- **Przełącznik „Tylko prawdziwe”** w publicznym demo pojawia się dopiero, gdy jakaś prawdziwa
+  oferta ma embedding (jedno zapytanie `EXISTS`, tylko w widoku „Wszystkie”); domyślnie
+  „Wszystkie (z demo)”.
+- **Bez poleceń CLI i ścieżek z repo w produkcji:** podpowiedzi `jobradar …`, `.env`
+  i `JOBRADAR_ENVIRONMENT` tylko lokalnie; odwiedzający widzi zwykły tekst.
+- **Arbeitnow:** opcja `JOBRADAR_ARBEITNOW_REMOTE_EUROPE` (w produkcji włączona) dodaje zdalne
+  oferty IT z Europy z lokalizacją „Zdalnie (UE)”; oferty zdalne tylko z USA itp. odpadają.
+- **Adzuna gotowa:** włączona w produkcji; dopóki nie ma kluczy, cykliczne pobieranie ją
+  pomija bez wpisu w historii przebiegów.
+
 ## Wdrożenie produkcyjne (tomaszherman.eu)
 
 - **Serwer** (Contabo, Ubuntu 24.04): ufw (z zewnątrz tylko 22, 80, 443), fail2ban,

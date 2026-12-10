@@ -26,11 +26,12 @@ Zostało:
 - [x] **Remotive w produkcji:** wyłączony (decyzja przy wdrożeniu); w produkcji tylko
   Arbeitnow i seed demo. Włączenie: `JOBRADAR_FETCH_SOURCES` w `deploy/helm/values-prod.yaml`
   (najpierw sprawdź regulamin, `docs/sources.md`).
-- [ ] **Arbeitnow daje mało polskich ofert:** to głównie niemieckie API, a adapter bierze tylko
-  oferty IT z Polski (pierwsze uruchomienie: 0 nowych). Jeśli chcesz prawdziwe oferty
-  w demo, załóż klucz Adzuny (niżej).
-- [ ] **Adzuna (opcjonalnie):** załóż konto deweloperskie i wpisz `JOBRADAR_ADZUNA_APP_ID`
-  oraz `JOBRADAR_ADZUNA_APP_KEY`. *Tryb zastępczy:* źródło jest pomijane.
+- [x] **Arbeitnow daje mało polskich ofert:** w produkcji bierze też zdalne oferty IT z Europy
+  (oznaczone „Zdalnie (UE)”, `JOBRADAR_ARBEITNOW_REMOTE_EUROPE`).
+- [ ] **Adzuna (oferty z Polski):** załóż konto na developer.adzuna.com, dopisz
+  `JOBRADAR_ADZUNA_APP_ID` i `JOBRADAR_ADZUNA_APP_KEY` do `.env.prod` i daj znać: wystarczy
+  wgrać Secret („Zmiana sekretów” w `docs/deploy.md`), źródło jest już włączone.
+  *Tryb zastępczy:* worker pomija Adzunę.
 - [ ] **Monitoring w klastrze (opcjonalnie):** `monitoring.enabled=true`
   i klucz `GRAFANA_ADMIN_PASSWORD` w Secrecie;
   dostęp przez `kubectl port-forward` (krok 12 `docs/deploy.md`).

@@ -22,9 +22,9 @@ cookies i bez logowania.
 ### Oficjalne API (dozwolone także w produkcji)
 | Źródło | Dostęp | Stan adaptera |
 |---|---|---|
-| **Arbeitnow** | publiczne API `GET /api/job-board-api`; robots.txt pozwala na wszystko | **działa** (filtr: Polska albo zdalnie) |
+| **Arbeitnow** | publiczne API `GET /api/job-board-api`; robots.txt pozwala na wszystko | **działa** (filtr: oferty IT z Polski; z `JOBRADAR_ARBEITNOW_REMOTE_EUROPE=true`, włączonym w produkcji, także zdalne z Europy, z lokalizacją „Zdalnie (UE)”) |
 | **Remotive** | publiczne API `GET /api/remote-jobs`; robots.txt zabrania `/api/*` | **działa** (filtr: kategorie IT, kandydaci z Polski/Europy/świata); co najwyżej co 6 h |
-| **Adzuna (PL)** | API z kluczem (`app_id`, `app_key`); `api.adzuna.com/robots.txt` to `Disallow: /` | **działa po podaniu kluczy** w `.env`; bez nich niedostępny |
+| **Adzuna (PL)** | API z kluczem (`app_id`, `app_key`); `api.adzuna.com/robots.txt` to `Disallow: /` | **działa po podaniu kluczy** w `.env`; bez nich cykliczne pobieranie go pomija (bez wpisu w historii); w produkcji już włączony w `JOBRADAR_FETCH_SOURCES` |
 
 **Decyzja o robots.txt przy API.** Zasada z `CLAUDE.md` dotyczy stron ofert, czyli
 crawlowania. Remotive i Adzuna udostępniają dokumentowane API dla klientów programowych

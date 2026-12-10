@@ -40,6 +40,20 @@ class FilterOptions:
     seniorities: list[str] = field(default_factory=list)
 
 
+async def has_matchable_real_offers(session: AsyncSession) -> bool:
+    """Whether any active offer from a real job source already has its embedding (one EXISTS)."""
+    query = select(
+        select(JobOffer.id)
+        .where(
+            JobOffer.expired_at.is_(None),
+            JobOffer.source.not_in(PUBLIC_SOURCES),
+            JobOffer.embedding.is_not(None),
+        )
+        .exists()
+    )
+    return bool(await session.scalar(query))
+
+
 def _escape_like(value: str) -> str:
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 

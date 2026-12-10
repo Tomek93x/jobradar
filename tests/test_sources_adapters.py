@@ -229,6 +229,55 @@ async def test_arbeitnow_keeps_it_offers_in_poland_across_pages() -> None:
     assert [u.split("?")[1] for u in router.urls] == ["page=1", "page=2"]
 
 
+async def test_arbeitnow_can_also_take_remote_offers_from_europe() -> None:
+    pages = iter([fixture("arbeitnow/page1.json"), fixture("arbeitnow/page2.json")])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=next(pages), headers={"content-type": "application/json"})
+
+    source = create_source(
+        "arbeitnow", settings(environment="production", arbeitnow_remote_europe=True)
+    )
+    http = PoliteClient(
+        "arbeitnow",
+        contact=None,
+        delay_seconds=0,
+        max_requests=10,
+        check_robots=False,
+        transport=httpx.MockTransport(handler),
+    )
+    async with http:
+        found = offers([i async for i in source.fetch(http, ())])
+
+    # The remote Berlin offer joins; the Polish ones keep their location; Sales stays out.
+    assert [(o.title, o.location) for o in found] == [
+        ("Backend Engineer (Go)", "Warsaw, Poland"),
+        ("Python Developer", "Zdalnie (UE) · Berlin"),
+        ("Data Engineer", "Kraków"),
+    ]
+    assert found[1].work_mode is WorkMode.REMOTE
+
+
+@pytest.mark.parametrize(
+    ("location", "remote", "kept_as"),
+    [
+        ("Remote", True, "Zdalnie (UE)"),
+        ("Remote - Europe", True, "Zdalnie (UE)"),
+        ("Munich", True, "Zdalnie (UE) · Munich"),
+        ("Remote - USA", True, None),  # remote, but not from Europe
+        ("Munich", False, None),  # on site abroad
+    ],
+)
+def test_arbeitnow_remote_europe_filter(location: str, remote: bool, kept_as: str | None) -> None:
+    source = create_source(
+        "arbeitnow", settings(environment="production", arbeitnow_remote_europe=True)
+    )
+    job = {"title": "Python Developer", "company_name": "Acme", "url": "https://x.example/1",
+           "location": location, "remote": remote, "tags": ["Python"]}  # fmt: skip
+    offer = source._offer(job)  # type: ignore[attr-defined]
+    assert (offer.location if offer else None) == kept_as
+
+
 async def test_remotive_keeps_jobs_open_to_poland() -> None:
     router = Router({"remotive.com/api/remote-jobs": fixture("remotive/jobs.json")})
     found = offers(await run(create_source("remotive", settings(environment="production")), router))

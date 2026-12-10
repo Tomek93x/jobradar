@@ -3,7 +3,11 @@
 config:
   # Official API sources only; Remotive is off (its terms forbid aggregators). Portal
   # scrapers are hard-blocked anyway because JOBRADAR_ENVIRONMENT is "production".
-  JOBRADAR_FETCH_SOURCES: arbeitnow
+  # Adzuna starts once JOBRADAR_ADZUNA_APP_ID/_APP_KEY are in the Secret; until then the
+  # hourly fetch passes it over.
+  JOBRADAR_FETCH_SOURCES: arbeitnow,adzuna
+  # Arbeitnow has few offers in Poland: also take remote IT offers from Europe ("Zdalnie (UE)").
+  JOBRADAR_ARBEITNOW_REMOTE_EUROPE: "true"
 
 ingress:
   host: jobradar.tomaszherman.eu

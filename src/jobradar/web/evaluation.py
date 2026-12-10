@@ -25,6 +25,7 @@ from jobradar.web.routes import (
     fragment,
     page_user,
     render,
+    scope_context,
 )
 
 router = APIRouter(include_in_schema=False)
@@ -102,6 +103,7 @@ async def labels_page(
         current,
         cv=cv,
         scope=scope,
+        **await scope_context(session, settings, scope),
         pool=pool,
         labels=labels,
         labelled=sum(1 for o in pool if o.id in labels),

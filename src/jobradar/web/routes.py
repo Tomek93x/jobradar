@@ -55,6 +55,7 @@ from jobradar.repositories.offer_browse import (
     OfferSort,
     browse_offers,
     filter_options,
+    has_matchable_real_offers,
     search_offers,
 )
 from jobradar.repositories.search import MAX_QUERY_CHARS, SearchHit
@@ -87,6 +88,20 @@ class OfferScope(enum.StrEnum):
 def default_offer_scope(settings: Settings) -> OfferScope:
     """Locally (where scrapers run) the real offers matter; the public demo shows all."""
     return OfferScope.REAL if settings.environment == "local" else OfferScope.ALL
+
+
+async def scope_context(
+    session: AsyncSession, settings: Settings, scope: OfferScope
+) -> dict[str, Any]:
+    """Template flags for the "only real / all" toggle and for owner-only hints.
+
+    `local`: the owner's machine, where CLI hints make sense; the public demo gets plain text.
+    `real_toggle`: "only real offers" is offered on the public demo only once a real offer can
+    actually be matched (has an embedding); locally, or when it is already selected, always.
+    """
+    local = settings.environment == "local"
+    real_toggle = local or scope is OfferScope.REAL or await has_matchable_real_offers(session)
+    return {"local": local, "real_toggle": real_toggle}
 
 
 router = APIRouter(include_in_schema=False)
@@ -194,7 +209,10 @@ async def cv_matches(
     scope = offers if offers is not None else default_offer_scope(settings)
     if cv.embedding is None:
         await queue.enqueue(EMBED_CVS, [cv.id])
-        return render(request, "cv.html", current, cv=cv, matches=None, scope=scope)
+        return render(
+            request, "cv.html", current, cv=cv, matches=None, scope=scope,
+            **await scope_context(session, settings, scope),
+        )  # fmt: skip
 
     rows = await top_offers_for_cv(
         session, cv.id, MATCH_LIST_SIZE, real_only=scope is OfferScope.REAL
@@ -210,7 +228,10 @@ async def cv_matches(
         for offer, similarity in rows
     ]
     rates = await latest_rates(session)
-    return render(request, "cv.html", current, cv=cv, matches=matches, scope=scope, rates=rates)
+    return render(
+        request, "cv.html", current, cv=cv, matches=matches, scope=scope, rates=rates,
+        **await scope_context(session, settings, scope),
+    )  # fmt: skip
 
 
 @router.get("/app/cvs/{cv_id}/offers/{offer_id}", name="offer_detail", response_class=HTMLResponse)
@@ -466,6 +487,7 @@ async def sources_panel(
         "sources.html",
         current,
         environment=settings.environment,
+        local=settings.environment == "local",
         sources=[(status, totals.get(status.info.name)) for status in statuses(settings)],
         runs=await recent_runs(session),
         duplicates=await duplicate_offers(session),
@@ -566,6 +588,9 @@ async def all_offers(
         added_choices=ADDED_WITHIN,
         page_url=lambda n: f"{request.url_for('all_offers')}?{urlencode({**query, 'page': n})}",
         real_sources=REAL_SOURCES,
+        **await scope_context(
+            session, settings, OfferScope.REAL if source == REAL_SOURCES else OfferScope.ALL
+        ),
         rates=await latest_rates(session),
         tracked=await tracked_statuses(session, current.id, [o.id for o in offers]),
     )  # fmt: skip

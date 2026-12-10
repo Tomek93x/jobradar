@@ -39,6 +39,10 @@ class SourceUnavailableError(RuntimeError):
     """The source cannot run (no adapter, missing API key or contact); the message says why."""
 
 
+class SourceNotConfiguredError(SourceUnavailableError):
+    """The source needs credentials that are not set yet (e.g. API keys)."""
+
+
 class JobSource(Protocol):
     info: ClassVar[SourceInfo]
     # Polite minimum time between two runs of this source.

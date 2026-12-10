@@ -1,5 +1,6 @@
 """Matches page: "only real offers / all" toggle; real offers by default locally."""
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -91,3 +92,59 @@ async def test_unknown_scope_is_rejected(client: AsyncClient, db_session: AsyncS
     cv = await make_user_with_cv(db_session)
     login_as(client, cv.user_id)
     assert (await client.get(f"/app/cvs/{cv.id}?offers=everything")).status_code == 422
+
+
+async def demo_only(session: AsyncSession, *, real_without_vector: bool = False) -> int:
+    """A CV and a demo offer; optionally a real offer whose embedding is not computed yet."""
+    cv = await make_user_with_cv(session)
+    cv.embedding = vector(1.0)
+    company = await make_company(session)
+    await make_offer(session, company, title="Demo Python Dev", embedding=vector(1.0))
+    if real_without_vector:
+        real = await make_offer(session, company, title="Real Python Dev")
+        real.source = "arbeitnow"
+    await session.flush()
+    return cv.id
+
+
+@pytest.mark.parametrize("real_without_vector", [False, True])
+async def test_production_hides_the_real_toggle_until_real_offers_can_be_matched(
+    client: AsyncClient, db_session: AsyncSession, real_without_vector: bool
+) -> None:
+    cv_id = await demo_only(db_session, real_without_vector=real_without_vector)
+    cv = await db_session.get(CV, cv_id)
+    assert cv is not None
+    login_as(client, cv.user_id)
+
+    pages = [f"/app/cvs/{cv_id}", f"/app/cvs/{cv_id}/gaps", f"/app/cvs/{cv_id}/labels",
+             "/app/market", "/app/offers"]  # fmt: skip
+    for page in pages:
+        response = await client.get(page)
+        assert response.status_code == 200, page
+        assert "Tylko prawdziwe" not in response.text, page
+        assert "tylko prawdziwe</option>" not in response.text, page
+    assert "Demo Python Dev" in (await client.get(f"/app/cvs/{cv_id}")).text
+
+
+async def test_toggle_appears_once_a_real_offer_has_its_vector(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    html = await open_matches(client, db_session)  # production; the real offer has a vector
+    assert "Tylko prawdziwe oferty" in html
+    offers_page = (await client.get("/app/offers")).text
+    assert "tylko prawdziwe</option>" in offers_page
+
+
+async def test_public_demo_explains_missing_real_offers_without_cli_hints(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    cv_id = await demo_only(db_session)
+    cv = await db_session.get(CV, cv_id)
+    assert cv is not None
+    login_as(client, cv.user_id)
+
+    html = (await client.get(f"/app/cvs/{cv_id}?offers=real")).text
+
+    assert "Prawdziwe oferty jeszcze się wczytują" in html and "?offers=all" in html
+    assert "jobradar fetch" not in html and "<code>" not in html
+    assert "Tylko prawdziwe oferty" in html  # selected explicitly, so the toggle stays

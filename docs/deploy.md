@@ -356,6 +356,12 @@ grep -v -e '^#' -e '^JOBRADAR_DB_PASSWORD=' -e '^$' .env.prod | ssh admin@tomasz
   'kubectl -n jobradar create secret generic jobradar-secrets --from-env-file=/dev/stdin --dry-run=client -o yaml | kubectl apply -f - && kubectl -n jobradar rollout restart deploy'
 ```
 
+Włączenie Adzuny: dopisz do `.env.prod` `JOBRADAR_ADZUNA_APP_ID` i `JOBRADAR_ADZUNA_APP_KEY`
+(konto na developer.adzuna.com) i wgraj sekrety poleceniem wyżej. `adzuna` jest już
+w `JOBRADAR_FETCH_SOURCES` (`values-prod.yaml`); bez kluczy worker ją pomija, z kluczami
+pobiera oferty o pełnej godzinie + 5 min. Sprawdzenie: panel „Źródła” albo
+`kubectl -n jobradar logs deploy/jobradar-worker | grep -i adzuna`.
+
 ### Kopie zapasowe
 - **Co i kiedy:** `/etc/cron.d/pg-backup` codziennie o 3:15 uruchamia `pg-backup`: osobny
   `pg_dump -Fc` każdej bazy i `pg_dumpall --globals-only` (role). Pliki trafiają do

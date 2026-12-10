@@ -7,12 +7,16 @@
 </div>
 <p>Oceń, czy oferta pasuje do tego CV. Lista łączy najlepsze oferty z obu metod dopasowania
   (embeddingi i wyszukiwanie hybrydowe), ułożone neutralnie, bez wyników i pozycji, żeby ocena
-  nie sugerowała się rankingiem. Na tych etykietach <code>jobradar eval</code> liczy nDCG@10
-  i P@5 (wyniki: <code>docs/evaluation.md</code>). Kliknięcie wybranej oceny ją usuwa.</p>
+  nie sugerowała się rankingiem. {% if local %}Na tych etykietach <code>jobradar eval</code> liczy nDCG@10
+  i P@5 (wyniki: <code>docs/evaluation.md</code>).{% else %}Z takich ocen liczymy, jak dobrze
+  działa dopasowanie (<a href="{{ github_url }}/blob/main/docs/evaluation.md" target="_blank" rel="noopener">wyniki</a>).{% endif %}
+  Kliknięcie wybranej oceny ją usuwa.</p>
 
 <nav class="scope-toggle" aria-label="Zakres ofert">
+  {% if real_toggle %}
   <a href="?offers=real" {% if scope == "real" %}aria-current="true"{% endif %}>Tylko prawdziwe oferty</a>
   <a href="?offers=all" {% if scope == "all" %}aria-current="true"{% endif %}>Wszystkie (z demo)</a>
+  {% endif %}
   <a href="{{ url_for('cv_matches', cv_id=cv.id) }}?offers={{ scope }}" class="scope-gap">← dopasowania</a>
 </nav>
 

@@ -18,7 +18,7 @@
   <label>Źródło
     <select name="source">
       <option value="" {% if not selected.source %}selected{% endif %}>wszystkie (z demo)</option>
-      <option value="{{ real_sources }}" {% if selected.source == real_sources %}selected{% endif %}>tylko prawdziwe</option>
+      {% if real_toggle %}<option value="{{ real_sources }}" {% if selected.source == real_sources %}selected{% endif %}>tylko prawdziwe</option>{% endif %}
       {% for name, count in options.sources %}
         <option value="{{ name }}" {% if selected.source == name %}selected{% endif %}>{{ source_label(name) }} ({{ count }})</option>
       {% endfor %}
@@ -117,7 +117,7 @@
 {% endif %}
 {% else %}
   <article><p>Brak ofert dla tych filtrów.
-    {% if selected.source == real_sources %}Prawdziwe oferty pobiera worker co godzinę albo
-    <code>jobradar fetch --source NAZWA</code>.{% endif %}</p></article>
+    {% if selected.source == real_sources %}Prawdziwe oferty są pobierane co godzinę{% if local %} (ręcznie:
+    <code>jobradar fetch --source NAZWA</code>){% endif %}.{% endif %}</p></article>
 {% endif %}
 {% endblock %}

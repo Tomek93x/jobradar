@@ -34,6 +34,7 @@ from jobradar.sources.base import (
     BaseSource,
     FetchedOffer,
     ScrapingNotAllowedError,
+    SourceNotConfiguredError,
     SourceUnavailableError,
 )
 from jobradar.sources.http import (
@@ -327,5 +328,18 @@ async def run_source(
 async def run_enabled_sources(
     session: AsyncSession, settings: Settings, queue: JobQueue
 ) -> list[FetchRun]:
-    """Every source enabled in JOBRADAR_FETCH_SOURCES, one after another."""
-    return [await run_source(session, name, settings, queue) for name in enabled_names(settings)]
+    """Every source enabled in JOBRADAR_FETCH_SOURCES, one after another.
+
+    A source still waiting for its credentials (e.g. Adzuna keys) is passed over without a
+    recorded run, so it can be enabled ahead of time without filling the run history."""
+    runs = []
+    for name in enabled_names(settings):
+        try:
+            create_source(name, settings)
+        except SourceNotConfiguredError as exc:
+            logger.info("Source %s not configured yet: %s", name, exc)
+            continue
+        except (SourceUnavailableError, ScrapingNotAllowedError, ValueError):
+            pass  # recorded as a skipped run below
+        runs.append(await run_source(session, name, settings, queue))
+    return runs

@@ -14,7 +14,12 @@ from jobradar.cli import build_parser
 from jobradar.config import Settings
 from jobradar.models import FetchRun, JobOffer, OfferLink
 from jobradar.queue import EMBED_OFFERS
-from jobradar.services.ingest import fingerprint, next_polish_midnight, run_source
+from jobradar.services.ingest import (
+    fingerprint,
+    next_polish_midnight,
+    run_enabled_sources,
+    run_source,
+)
 from jobradar.sources.adapters import NoFluffJobs
 from jobradar.sources.base import BaseSource
 from jobradar.sources.http import PoliteClient
@@ -387,3 +392,18 @@ async def test_sitemap_redirect_to_a_host_refusing_robots_txt_stops_the_portal(
     assert "HTTP 403 z https://public.justjoin.com/robots.txt" in (run.stop_reason or "")
     assert run.disabled_until == datetime(2026, 12, 8, 23, 0, tzinfo=UTC)
     assert "public.justjoin.com/sitemaps/active-jobs.xml" not in site.paths  # never fetched
+
+
+async def test_hourly_fetch_passes_over_sources_waiting_for_keys(
+    db_session: AsyncSession, job_queue: FakeJobQueue
+) -> None:
+    """Adzuna can be enabled before its keys exist: no run (and no error) is recorded for it."""
+    production = Settings(
+        _env_file=None, environment="production", fetch_sources="adzuna,nofluffjobs"
+    )
+
+    runs = await run_enabled_sources(db_session, production, job_queue)
+
+    assert [(r.source, r.status) for r in runs] == [("nofluffjobs", "skipped")]
+    sources = (await db_session.scalars(select(FetchRun.source))).all()
+    assert sources == ["nofluffjobs"]

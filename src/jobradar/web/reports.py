@@ -43,6 +43,7 @@ async def reports_page(
         email=email_configured(settings),
         telegram=telegram_configured(settings),
         report_hour_utc=settings.report_hour_utc,
+        local=settings.environment == "local",
     )
 
 

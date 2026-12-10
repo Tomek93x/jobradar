@@ -7,10 +7,12 @@
 </div>
 
 <nav class="scope-toggle" aria-label="Zakres">
+  {% if real_toggle %}
   <a href="?offers=real&days={{ days }}" {% if scope == "real" %}aria-current="true"{% endif %}>Tylko prawdziwe oferty</a>
   <a href="?offers=all&days={{ days }}" {% if scope == "all" %}aria-current="true"{% endif %}>Wszystkie (z demo)</a>
+  {% endif %}
   {% for value, label in periods.items() %}
-    <a href="?offers={{ scope }}&days={{ value }}" {% if days == value %}aria-current="true"{% endif %} {% if loop.first %}class="scope-gap"{% endif %}>{{ label }}</a>
+    <a href="?offers={{ scope }}&days={{ value }}" {% if days == value %}aria-current="true"{% endif %} {% if loop.first and real_toggle %}class="scope-gap"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
 

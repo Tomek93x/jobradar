@@ -8,12 +8,18 @@ from urllib.parse import urljoin
 
 from jobradar.config import Settings
 from jobradar.models import WorkMode
-from jobradar.sources.base import BaseSource, FetchedOffer, PortalSource, SourceUnavailableError
+from jobradar.sources.base import (
+    BaseSource,
+    FetchedOffer,
+    PortalSource,
+    SourceNotConfiguredError,
+)
 from jobradar.sources.catalog import CATALOG
 from jobradar.sources.http import PoliteClient
 from jobradar.sources.jsonld import job_postings, offer_from_posting
 from jobradar.sources.normalize import (
     clean,
+    fold,
     html_to_text,
     looks_like_it,
     mentions_poland,
@@ -117,11 +123,26 @@ class RocketJobs(SitemapPortal):
 
 
 class Arbeitnow(BaseSource):
-    """https://www.arbeitnow.com/api/job-board-api: paginated JSON, mostly Germany."""
+    """https://www.arbeitnow.com/api/job-board-api: paginated JSON, mostly Germany.
+
+    Keeps IT offers in Poland; with `arbeitnow_remote_europe` also remote IT offers from the
+    rest of Europe, labelled "Zdalnie (UE)" (unless they are open only outside Europe).
+    """
 
     info = CATALOG["arbeitnow"]
     url = "https://www.arbeitnow.com/api/job-board-api"
     max_pages = 3
+    remote_europe_label = "Zdalnie (UE)"
+    europe_words = frozenset({"europe", "eu", "emea", "european", "europa"})
+    elsewhere_words = frozenset(
+        {"usa", "us", "canada", "latam", "apac", "asia", "india", "australia", "americas"}
+    )
+
+    def _remote_in_europe(self, job: dict[str, Any], location: str | None) -> bool:
+        if not (self.settings.arbeitnow_remote_europe and job.get("remote") is True):
+            return False
+        words = set(re.findall(r"[a-z]+", fold(location or "")))
+        return not (words & self.elsewhere_words) or bool(words & self.europe_words)
 
     async def fetch(self, http: PoliteClient, known: Collection[str]) -> AsyncIterator[Item]:
         for page in range(1, self.max_pages + 1):
@@ -141,10 +162,15 @@ class Arbeitnow(BaseSource):
             job.get("url"),
         )
         location = clean(job.get("location"), 200)
-        if not (title and company and url) or not mentions_poland(location):
+        if not (title and company and url) or not looks_like_it(title, *job.get("tags", [])):
             return None
-        if not looks_like_it(title, *job.get("tags", [])):
-            return None
+        if not mentions_poland(location):
+            if not self._remote_in_europe(job, location):
+                return None
+            place = location if location and "remote" not in fold(location) else None
+            location = (
+                f"{self.remote_europe_label} · {place}" if place else self.remote_europe_label
+            )
         return FetchedOffer(
             source=self.info.name,
             url=str(url),
@@ -227,7 +253,7 @@ class Adzuna(BaseSource):
 
     def __init__(self, settings: Settings) -> None:
         if not (settings.adzuna_app_id and settings.adzuna_app_key):
-            raise SourceUnavailableError(
+            raise SourceNotConfiguredError(
                 "Adzuna: ustaw JOBRADAR_ADZUNA_APP_ID i JOBRADAR_ADZUNA_APP_KEY "
                 "(bezpłatna rejestracja w developer.adzuna.com)."
             )

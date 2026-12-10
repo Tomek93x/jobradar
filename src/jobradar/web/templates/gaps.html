@@ -8,15 +8,17 @@
 <p><a href="{{ url_for('cv_matches', cv_id=cv.id) }}?offers={{ scope }}">← Dopasowane oferty</a></p>
 
 <nav class="scope-toggle" aria-label="Które oferty">
+  {% if real_toggle %}
   <a href="?offers=real" {% if scope == "real" %}aria-current="true"{% endif %}>Tylko prawdziwe oferty</a>
   <a href="?offers=all" {% if scope == "all" %}aria-current="true"{% endif %}>Wszystkie (z demo)</a>
+  {% endif %}
 </nav>
 
 {% if analysis is none %}
   <article><p>Wektor CV jest jeszcze liczony. Odśwież stronę za chwilę.</p></article>
 {% elif not analysis.analysed %}
-  <article><p>Brak ofert z wyodrębnionymi technologiami. Worker przetwarza nowe oferty co godzinę
-    (ręcznie: <code>jobradar skills</code>).</p></article>
+  <article><p>Brak ofert z wyodrębnionymi technologiami. Nowe oferty są przetwarzane co godzinę{% if local %}
+    (ręcznie: <code>jobradar skills</code>){% endif %}.</p></article>
 {% else %}
   <p>Technologie najczęstsze w <strong>{{ analysis.analysed }}</strong> ofertach najlepiej dopasowanych
     do tego CV (z {{ top }} najbliższych), których <strong>nie ma w CV</strong>. Procent to udział ofert,

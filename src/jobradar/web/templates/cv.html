@@ -7,8 +7,10 @@
 </div>
 
 <nav class="scope-toggle" aria-label="Które oferty">
+  {% if real_toggle %}
   <a href="{{ url_for('cv_matches', cv_id=cv.id) }}?offers=real" {% if scope == "real" %}aria-current="true"{% endif %}>Tylko prawdziwe oferty</a>
   <a href="{{ url_for('cv_matches', cv_id=cv.id) }}?offers=all" {% if scope == "all" %}aria-current="true"{% endif %}>Wszystkie (z demo)</a>
+  {% endif %}
   <a href="{{ url_for('cv_gaps', cv_id=cv.id) }}?offers={{ scope }}" class="scope-extra">Braki w CV →</a>
   <a href="{{ url_for('cv_labels', cv_id=cv.id) }}?offers={{ scope }}" class="scope-extra-next">Ocena trafności →</a>
 </nav>
@@ -37,11 +39,16 @@
     <p class="pending"><span aria-busy="true"></span> Analizujemy Twoje CV, to potrwa chwilę…</p>
   </article>
 {% elif not matches and scope == "real" %}
+  {% if local %}
   <article><p>Nie ma jeszcze prawdziwych ofert z policzonymi embeddingami. Pobierz je
     (<code>jobradar fetch --source nofluffjobs</code>, stan źródeł w <a href="{{ url_for('sources_panel') }}">panelu</a>)
     albo <a href="{{ url_for('cv_matches', cv_id=cv.id) }}?offers=all">pokaż wszystkie oferty</a>.</p></article>
+  {% else %}
+  <article><p>Prawdziwe oferty jeszcze się wczytują: pobieramy je regularnie z oficjalnych źródeł.
+    Tymczasem <a href="{{ url_for('cv_matches', cv_id=cv.id) }}?offers=all">zobacz dopasowania ze wszystkich ofert</a>.</p></article>
+  {% endif %}
 {% elif not matches %}
-  <article><p>Brak ofert z policzonymi embeddingami. Spróbuj ponownie za chwilę.</p></article>
+  <article><p>Oferty jeszcze się przygotowują. Spróbuj ponownie za chwilę.</p></article>
 {% else %}
   <p class="muted"><small>Dopasowanie pokazuje, jak blisko treść oferty jest Twojego CV
     (podobieństwo embeddingów). Otwórz ofertę, żeby poprosić AI o szczegółową ocenę.</small></p>

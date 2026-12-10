@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     fetch_contact: str | None = None
     fetch_delay_seconds: float = 5.0  # between requests to one portal
     fetch_max_requests: int = 20  # per source and run
+    # Arbeitnow: besides offers in Poland, also take remote IT offers from anywhere in Europe
+    # (shown as "Zdalnie (UE)"). On for the public demo, where Polish offers there are rare.
+    arbeitnow_remote_europe: bool = False
     adzuna_app_id: str | None = None
     adzuna_app_key: SecretStr | None = None
 

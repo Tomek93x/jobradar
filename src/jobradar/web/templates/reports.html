@@ -18,8 +18,8 @@
   <p class="muted"><small>Kanały:
     e-mail {{ "✓ skonfigurowany" if email else "✗ brak danych SMTP" }} ·
     Telegram {{ "✓ skonfigurowany" if telegram else "✗ brak tokenu bota" }}.
-    {% if not email and not telegram %}Raporty są zapisywane tylko tutaj i jako pliki HTML
-    (dane dostępowe kanałów ustawia się w <code>.env</code>).{% endif %}</small></p>
+    {% if not email and not telegram %}Raporty są zapisywane tylko tutaj{% if local %} i jako pliki HTML
+    (dane dostępowe kanałów ustawia się w <code>.env</code>){% endif %}.{% endif %}</small></p>
   <form method="post" action="{{ url_for('generate_report') }}" class="inline-form">
     <button type="submit" class="btn-sm">Wygeneruj teraz</button>
   </form>

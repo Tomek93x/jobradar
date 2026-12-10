@@ -44,17 +44,25 @@ async def test_panel_shows_status_reasons_totals_and_history(
 
     html = (await client.get("/app/sources")).text
 
-    assert "środowisko: <code>production</code>" in html  # test settings: production
+    assert "środowisko:" not in html  # test settings: production, no technical details
     assert "oferty na kilku portalach: 1" in html
     assert "12 / 3 / 1 / 0" in html  # remotive, last 7 days
     assert "wyłączone do" in html and "blokada: HTTP 429" in html
     assert "Cloudflare" in html  # reason why Pracuj.pl & co. are unavailable
-    assert "JOBRADAR_ENVIRONMENT=local" in html  # scrapers are locked in production
+    assert "tylko lokalnie, u autora projektu" in html  # scrapers are locked in production
+    assert "JOBRADAR_ENVIRONMENT" not in html and "ADZUNA" not in html
+    assert "Adzuna" in html and "wkrótce" in html  # waiting for its API keys
     assert html.count('class="run-stopped"') >= 1
 
 
 async def test_empty_history_explains_how_to_fetch(
-    client: AsyncClient, db_session: AsyncSession
+    client: AsyncClient, db_session: AsyncSession, app_settings: Settings
 ) -> None:
     await login(client, db_session)
-    assert "jobradar fetch --source NAZWA" in (await client.get("/app/sources")).text
+    public = (await client.get("/app/sources")).text
+    assert "pobierane automatycznie co godzinę" in public and "<code>" not in public
+
+    app_settings.environment = "local"  # the owner's machine: CLI hints and raw reasons
+    local = (await client.get("/app/sources")).text
+    assert "jobradar fetch --source NAZWA" in local
+    assert "środowisko: <code>local</code>" in local and "JOBRADAR_ADZUNA_APP_ID" in local

@@ -26,6 +26,7 @@ from jobradar.web.routes import (
     default_offer_scope,
     page_user,
     render,
+    scope_context,
 )
 from jobradar.web.templating import WORK_MODE_LABELS
 
@@ -56,8 +57,9 @@ async def gaps_page(
         else None
     )
     return render(
-        request, "gaps.html", current, cv=cv, analysis=analysis, scope=scope, top=GAP_TOP_OFFERS
-    )
+        request, "gaps.html", current, cv=cv, analysis=analysis, scope=scope, top=GAP_TOP_OFFERS,
+        **await scope_context(session, settings, scope),
+    )  # fmt: skip
 
 
 def _chart(stats: list[SalaryStats], label: Any = str) -> dict[str, Any]:
@@ -95,6 +97,7 @@ async def market_page(
         "market.html",
         current,
         scope=scope,
+        **await scope_context(session, settings, scope),
         days=days,
         periods=MARKET_PERIODS,
         summary=await market_summary(session, market),
