@@ -12,7 +12,7 @@
 | src/jobradar/api/offers.py                 |       62 |       21 |       12 |        2 |     58% |30-32, 41, 57, 72, 80-81, 89-99, 106-107, 109-111, 118 |
 | src/jobradar/auth.py                       |       47 |        0 |       14 |        0 |    100% |           |
 | src/jobradar/cli.py                        |      166 |       94 |       32 |        3 |     42% |41-46, 50-55, 59-67, 71-77, 81-89, 98-105, 109-121, 129-155, 159-165, 169-174, 238, 246-252, 256 |
-| src/jobradar/config.py                     |       55 |        0 |        0 |        0 |    100% |           |
+| src/jobradar/config.py                     |       56 |        0 |        0 |        0 |    100% |           |
 | src/jobradar/cv\_input.py                  |       69 |        1 |       22 |        1 |     98% |        92 |
 | src/jobradar/db/\_\_init\_\_.py            |        0 |        0 |        0 |        0 |    100% |           |
 | src/jobradar/db/base.py                    |        9 |        0 |        0 |        0 |    100% |           |
@@ -60,7 +60,7 @@
 | src/jobradar/repositories/insights.py      |       25 |        0 |        2 |        0 |    100% |           |
 | src/jobradar/repositories/market.py        |       68 |        0 |        2 |        0 |    100% |           |
 | src/jobradar/repositories/matching.py      |       28 |        3 |        4 |        0 |     84% |     22-24 |
-| src/jobradar/repositories/offer\_browse.py |       76 |        1 |       16 |        1 |     98% |        99 |
+| src/jobradar/repositories/offer\_browse.py |       79 |        1 |       16 |        1 |     98% |       113 |
 | src/jobradar/repositories/offers.py        |       48 |        5 |       10 |        0 |     91% |45-48, 54, 75-76 |
 | src/jobradar/repositories/search.py        |       71 |        1 |       16 |        2 |     97% |80, 91-\>93 |
 | src/jobradar/schemas/\_\_init\_\_.py       |        0 |        0 |        0 |        0 |    100% |           |
@@ -75,7 +75,7 @@
 | src/jobradar/services/evaluation.py        |      119 |        3 |       30 |        6 |     94% |109, 122, 200, 217-\>215, 219-\>197, 240-\>238 |
 | src/jobradar/services/fx.py                |       79 |        1 |        8 |        0 |     99% |       113 |
 | src/jobradar/services/guests.py            |       42 |       12 |        6 |        1 |     65% |45-48, 52, 55-56, 58-66, 68, 77 |
-| src/jobradar/services/ingest.py            |      180 |       11 |       26 |        1 |     94% |125-\>exit, 291-293, 295, 301-302, 307-310, 331 |
+| src/jobradar/services/ingest.py            |      190 |       10 |       28 |        1 |     95% |126-\>exit, 292-294, 296, 302-303, 308-311 |
 | src/jobradar/services/interview.py         |       57 |        5 |        8 |        3 |     88% |56, 74-75, 78-79 |
 | src/jobradar/services/query\_embedding.py  |       31 |        3 |        6 |        0 |     92% | 43, 48-49 |
 | src/jobradar/services/report.py            |      157 |        6 |       26 |        3 |     95% |149, 181-\>183, 183-\>185, 234-235, 253-255 |
@@ -85,24 +85,24 @@
 | src/jobradar/skills/extraction.py          |       84 |        0 |       22 |        0 |    100% |           |
 | src/jobradar/skills/normalizer.py          |       46 |        8 |        6 |        0 |     77% |63, 68, 77, 96-100 |
 | src/jobradar/sources/\_\_init\_\_.py       |        0 |        0 |        0 |        0 |    100% |           |
-| src/jobradar/sources/adapters.py           |      146 |        3 |       58 |        7 |     95% |69-\>60, 86-87, 127-\>exit, 246-\>exit, 251-\>249, 253-\>246, 261 |
-| src/jobradar/sources/base.py               |       42 |        3 |        4 |        0 |     93% |74, 103, 107 |
+| src/jobradar/sources/adapters.py           |      157 |        3 |       62 |        7 |     95% |75-\>66, 92-93, 148-\>exit, 272-\>exit, 277-\>275, 279-\>272, 287 |
+| src/jobradar/sources/base.py               |       43 |        3 |        4 |        0 |     94% |78, 107, 111 |
 | src/jobradar/sources/catalog.py            |       16 |        0 |        2 |        0 |    100% |           |
 | src/jobradar/sources/http.py               |      103 |        5 |       26 |        1 |     95% |116-117, 130, 167-168 |
 | src/jobradar/sources/jsonld.py             |       64 |       10 |       22 |        6 |     81% |33-\>exit, 43-44, 56, 63, 70-71, 78-79, 92, 97 |
-| src/jobradar/sources/normalize.py          |       91 |        8 |       40 |        8 |     88% |42, 51, 65, 75, 102, 113-114, 125, 134-\>140, 138-\>135 |
+| src/jobradar/sources/normalize.py          |       91 |        7 |       40 |        7 |     89% |51, 65, 75, 102, 113-114, 125, 134-\>140, 138-\>135 |
 | src/jobradar/sources/registry.py           |       32 |        0 |        8 |        0 |    100% |           |
 | src/jobradar/sources/robots.py             |       62 |        0 |       28 |        1 |     99% |   63-\>43 |
 | src/jobradar/web/\_\_init\_\_.py           |        0 |        0 |        0 |        0 |    100% |           |
-| src/jobradar/web/evaluation.py             |       57 |       18 |        8 |        0 |     63% |56-59, 67-76, 98, 128-139, 149 |
+| src/jobradar/web/evaluation.py             |       57 |       18 |        8 |        0 |     63% |57-60, 68-77, 99, 130-141, 151 |
 | src/jobradar/web/insights.py               |       34 |        0 |        0 |        0 |    100% |           |
 | src/jobradar/web/interview.py              |       45 |       23 |       10 |        0 |     40% |52, 54-58, 60-70, 91, 93-104 |
-| src/jobradar/web/reports.py                |       33 |        4 |        2 |        1 |     86% |37, 59, 69, 79 |
-| src/jobradar/web/routes.py                 |      217 |       50 |       40 |        0 |     72% |132-138, 163-164, 173-177, 203, 213, 230-231, 271-273, 293-295, 297-301, 303-308, 311-318, 339, 342-354, 435-436, 438-450, 538-539, 549-551 |
+| src/jobradar/web/reports.py                |       33 |        4 |        2 |        1 |     86% |37, 60, 70, 80 |
+| src/jobradar/web/routes.py                 |      221 |       49 |       40 |        0 |     73% |147-153, 178-179, 188-192, 221, 251-252, 292-294, 314-316, 318-322, 324-329, 332-339, 360, 363-375, 456-457, 459-471, 560-561, 571-573 |
 | src/jobradar/web/templating.py             |       49 |        1 |       16 |        1 |     97% |        67 |
 | src/jobradar/web/tracker.py                |       77 |       22 |        8 |        1 |     66% |47-49, 58, 61, 69-70, 80-84, 102-103, 125, 141, 143-150, 162 |
 | src/jobradar/worker.py                     |      103 |       25 |        8 |        1 |     73% |41-49, 53-57, 122-\>124, 130-132, 145-149, 155-157 |
-| **TOTAL**                                  | **4286** |  **460** |  **760** |   **70** | **88%** |           |
+| **TOTAL**                                  | **4316** |  **457** |  **766** |   **69** | **88%** |           |
 
 
 ## Setup coverage badge
