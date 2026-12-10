@@ -4,39 +4,31 @@ Rzeczy, których nie da się zrobić bez Ciebie (klucze, konta, zakupy, decyzje)
 działa bez nich w trybie zastępczym, opisanym przy każdym punkcie. Kolejność to sugerowana
 kolejność działania.
 
-## 1. Publiczne demo (najważniejsze)
+## 1. Publiczne demo
 
-- [ ] **VPS:** Ubuntu 24.04, min. 2 vCPU / 4 GB RAM / 40 GB dysku (np. Hetzner CX22).
-  Dostęp przez klucz SSH. Kroki 2–3 w `docs/deploy.md`.
-- [ ] **Domena:** kup domenę albo użyj subdomeny już posiadanej; ustaw rekord A (i opcjonalnie
-  AAAA) na IP serwera. Krok 1 w `docs/deploy.md`.
-- [ ] **Obraz w GHCR:** domyślnie pakiet jest prywatny. W GitHub: Packages, `jobradar`,
-  Package settings, Change visibility: Public. *Tryb zastępczy:* `imagePullSecret`
-  z tokenem `read:packages` (opisany w `docs/deploy.md`).
-- [ ] **Sekrety w klastrze:** wygeneruj `JOBRADAR_SESSION_SECRET`, hasło Postgresa,
-  `JOBRADAR_ADMIN_API_TOKEN` i (opcjonalnie) `JOBRADAR_METRICS_TOKEN`, a potem utwórz
-  Secret `jobradar-secrets` poleceniem z kroku 7 `docs/deploy.md`. Nigdy nie wpisuj ich
-  do `values.yaml` ani do repo.
-- [ ] **Klucz Gemini dla produkcji:** najlepiej osobny klucz (Google AI Studio) z limitem,
-  wpisany do Secretu jako `JOBRADAR_GEMINI_API_KEY`. *Tryb zastępczy:* bez klucza ustaw
-  dostawców `fake` (demo działa, ale oceny i embeddingi są sztuczne).
-- [ ] **E-mail dla Let's Encrypt:** podaj go w `certManager.email` przy `helm install`
-  (krok 8). Na ten adres przychodzą ostrzeżenia o wygasających certyfikatach.
-- [ ] **Instalacja:** `helm upgrade --install` według kroku 8 (Job migracji sam ładuje dane
-  demo i liczy embeddingi), potem sprawdzenie z kroku 9.
-- [ ] **Adres w README:** wpisz publiczny adres w sekcji „Demo” README.
-- [ ] **Kopie zapasowe bazy:** dodaj codzienny `pg_dump` do crona serwera (krok 11
-  `docs/deploy.md`) i raz sprawdź odtworzenie.
+Zrobione 10.12.2026: VPS Contabo z k3s, https://jobradar.tomaszherman.eu i strona portfolio na
+https://tomaszherman.eu (szczegóły: `docs/deploy.md`, sekcja „Wdrożenie produkcyjne”).
+Zostało:
 
-*Tryb zastępczy całej sekcji:* chart jest przetestowany na lokalnym k3d (opis na końcu
-`docs/deploy.md`), a aplikacja działa lokalnie przez `docker compose up --build`.
+- [ ] **Kopia sekretów:** `.env.prod` i `.env.infra` są tylko na Twoim komputerze. Zapisz je
+  w menedżerze haseł; bez nich odtworzenie serwera od zera wymaga nowych haseł.
+- [ ] **Kopie zapasowe poza serwerem:** serwer trzyma 7 dni kopii na tym samym dysku. Raz na
+  jakiś czas pobierz je na swój komputer (`scp`, polecenie w `docs/deploy.md`) albo
+  wykup backup u Contabo.
+- [ ] **Limit klucza Gemini:** produkcja używa tego samego klucza co lokalnie. Ustaw limit
+  w Google AI Studio albo podmień klucz w `.env.prod` na osobny (polecenie zmiany sekretów
+  w `docs/deploy.md`).
+- [ ] **E-mail do Let's Encrypt** to Twój Gmail: na niego przyjdą ewentualne ostrzeżenia
+  o wygasających certyfikatach (cert-manager odnawia je sam).
 
 ## 2. Decyzje
 
-- [ ] **Remotive w produkcji.** Regulamin API Remotive wymaga podania źródła, ogranicza
-  zapytania do kilku dziennie i zabrania agregatorów. Lokalnie źródło działa co 6 h.
-  Zdecyduj, czy ma być w publicznym demo (szczegóły: `docs/sources.md`).
-  *Tryb zastępczy:* w produkcji `JOBRADAR_FETCH_SOURCES` bez `remotive`.
+- [x] **Remotive w produkcji:** wyłączony (decyzja przy wdrożeniu); w produkcji tylko
+  Arbeitnow i seed demo. Włączenie: `JOBRADAR_FETCH_SOURCES` w `deploy/helm/values-prod.yaml`
+  (najpierw sprawdź regulamin, `docs/sources.md`).
+- [ ] **Arbeitnow daje mało polskich ofert:** to głównie niemieckie API, a adapter bierze tylko
+  oferty IT z Polski (pierwsze uruchomienie: 0 nowych). Jeśli chcesz prawdziwe oferty
+  w demo, załóż klucz Adzuny (niżej).
 - [ ] **Adzuna (opcjonalnie):** załóż konto deweloperskie i wpisz `JOBRADAR_ADZUNA_APP_ID`
   oraz `JOBRADAR_ADZUNA_APP_KEY`. *Tryb zastępczy:* źródło jest pomijane.
 - [ ] **Monitoring w klastrze (opcjonalnie):** `monitoring.enabled=true`

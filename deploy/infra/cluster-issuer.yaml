@@ -1,0 +1,17 @@
+# Let's Encrypt for every app on the server. The e-mail (expiry notices) is filled in at apply
+# time, so it is not stored in the repo:
+#   sed "s/__ACME_EMAIL__/you@example.com/" cluster-issuer.yaml | kubectl apply -f -
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: __ACME_EMAIL__
+    privateKeySecretRef:
+      name: letsencrypt-prod-account
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik

@@ -99,6 +99,13 @@ jobs:
         run: |
           helm template jobradar deploy/helm/jobradar $FULL > rendered.yaml
           kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.31.0 rendered.yaml
+      - name: Validate the production values and the server manifests
+        run: |
+          helm lint deploy/helm/jobradar -f deploy/helm/values-prod.yaml
+          helm template jobradar deploy/helm/jobradar -f deploy/helm/values-prod.yaml > prod.yaml
+          kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.31.0 \
+            prod.yaml deploy/infra/*.yaml deploy/portfolio/portfolio.yaml
+          bash -n deploy/server/*.sh
 
   image:
     name: Docker image

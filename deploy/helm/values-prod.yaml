@@ -1,0 +1,23 @@
+# Production values for jobradar.tomaszherman.eu on the shared-infra server (docs/deploy.md,
+# "Wariant: wspólny serwer"). Secrets come from the Secret jobradar-secrets (.env.prod).
+config:
+  # Official API sources only; Remotive is off (its terms forbid aggregators). Portal
+  # scrapers are hard-blocked anyway because JOBRADAR_ENVIRONMENT is "production".
+  JOBRADAR_FETCH_SOURCES: arbeitnow
+
+ingress:
+  host: jobradar.tomaszherman.eu
+  tls:
+    clusterIssuer: letsencrypt-prod
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: infra-redirect-https@kubernetescrd
+
+certManager:
+  createClusterIssuer: false  # the shared ClusterIssuer from deploy/infra/cluster-issuer.yaml
+
+# Shared Postgres and Redis in the "infra" namespace: JOBRADAR_DATABASE_URL and
+# JOBRADAR_REDIS_URL are in the Secret.
+postgresql:
+  enabled: false
+redis:
+  enabled: false

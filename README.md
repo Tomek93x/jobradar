@@ -7,9 +7,14 @@ Projekt portfolio: aplikacja webowa, która **dopasowuje oferty pracy do CV** za
 embeddingów (PostgreSQL + pgvector) i **ocenia dopasowanie przez LLM**.
 
 ## Demo
-Publiczny adres pojawi się tu po wdrożeniu na VPS (instrukcja: [docs/deploy.md](docs/deploy.md)).
-Do tego czasu: `docker compose up --build` i http://localhost:8000. Przycisk „Wypróbuj demo”
-loguje jednym kliknięciem na konto z fikcyjnym CV i 50 fikcyjnymi ofertami.
+**https://jobradar.tomaszherman.eu**: przycisk „Wypróbuj demo” loguje jednym kliknięciem na
+konto z fikcyjnym CV i 50 fikcyjnymi ofertami (dopasowania, ocena AI, wyszukiwarka, rynek,
+tracker). Można też wkleić własne CV; jest usuwane po 24 h.
+
+Działa na VPS z k3s (Helm, Let's Encrypt), ze wspólnym Postgresem i Redisem dla kolejnych
+projektów; opis w [docs/deploy.md](docs/deploy.md#wdrożenie-produkcyjne-tomaszhermaneu).
+W produkcji oferty pochodzą z seeda i oficjalnego API (Arbeitnow), scrapery są wyłączone.
+Lokalnie: `docker compose up --build` i http://localhost:8000.
 
 ## Co umie
 - **Dopasowanie CV do ofert:** embeddingi CV i ofert w PostgreSQL z pgvector, ranking po

@@ -19,6 +19,11 @@ Co trafia do klastra:
 Sekrety nigdy nie trafiają do repozytorium ani do pliku values. Tworzysz je raz poleceniem
 `kubectl create secret` (krok 7).
 
+> **Produkcja działa w wariancie „wspólny serwer”** (opis w sekcji
+> [Wdrożenie produkcyjne: tomaszherman.eu](#wdrożenie-produkcyjne-tomaszhermaneu)): jeden
+> Postgres i Redis dla wielu aplikacji, JobRadar i strona portfolio jako osobne przestrzenie
+> nazw. Kroki 0–12 opisują prostszy wariant z bazą wbudowaną w chart.
+
 ---
 
 ## 0. Co będzie potrzebne
@@ -297,6 +302,99 @@ Włącz `monitoring.enabled: true` w values i wykonaj `helm upgrade`.
   „JobRadar” otwiera się jako strona startowa.
 - Dane Prometheusa trzymane są 7 dni, na dysku tymczasowym poda (giną przy jego
   restarcie). Do podglądu bieżącego stanu to wystarcza.
+
+## Wdrożenie produkcyjne: tomaszherman.eu
+
+Stan na 10.12.2026: VPS Contabo (Ubuntu 24.04, 6 vCPU, 11 GB RAM), k3s 1.37, cert-manager.
+
+| Adres | Co | Przestrzeń nazw |
+|---|---|---|
+| https://jobradar.tomaszherman.eu | JobRadar (chart `deploy/helm/jobradar`, `values-prod.yaml`) | `jobradar` |
+| https://tomaszherman.eu (i `www.`) | strona portfolio (`deploy/portfolio`) | `portfolio` |
+| (wewnętrznie) | wspólny Postgres 17 + pgvector i Redis (`deploy/infra/infra.yaml`) | `infra` |
+
+### Układ pod wiele aplikacji
+- **Postgres:** jeden StatefulSet `infra/postgres` (dysk 20 GiB). Każda aplikacja ma własną
+  bazę i własną rolę będącą jej właścicielem; inne role nie mogą się do niej połączyć
+  (`REVOKE CONNECT FROM PUBLIC`). Rozszerzenia (`vector`, `unaccent`) zakłada superużytkownik,
+  więc aplikacja nie potrzebuje dodatkowych uprawnień.
+- **Redis:** jeden, z hasłem, tylko na kolejki. Każda aplikacja używa innego numeru bazy
+  (JobRadar: `/0`, następna: `/1`).
+- **TLS:** wspólny `ClusterIssuer` `letsencrypt-prod` (`deploy/infra/cluster-issuer.yaml`,
+  e-mail wstawiany przy `kubectl apply`, nie ma go w repo) i middleware Traefika
+  `infra/redirect-https` (przekierowanie HTTP → HTTPS ustawiane adnotacją przy Ingressie, nie
+  globalnie, żeby wyzwanie HTTP-01 Let's Encrypt działało po zwykłym HTTP).
+- **Sekrety:** `.env.infra` (hasło superużytkownika Postgresa i Redisa) i `.env.prod`
+  (JobRadar) leżą tylko lokalnie, są w `.gitignore` i trafiają do klastra przez stdin SSH, bez
+  wyświetlania. Secrets w k3s są szyfrowane na dysku (`--secrets-encryption`).
+
+### Serwer (skrypty w `deploy/server/`, zainstalowane w `/usr/local/sbin`)
+- `server-bootstrap`: użytkownik `admin` z sudo i kluczem, ufw (z zewnątrz tylko 22, 80, 443;
+  sieci k3s `10.42.0.0/16` i `10.43.0.0/16` dozwolone wewnątrz), fail2ban dla sshd,
+  automatyczne aktualizacje bezpieczeństwa (`unattended-upgrades`).
+- `harden-ssh`: logowanie tylko kluczem, root bez hasła. Uruchamiany dopiero po sprawdzeniu, że
+  `ssh admin@…` kluczem działa.
+- `create-app-db <nazwa>`: baza i rola dla nowej aplikacji (hasło na stdin).
+- `pg-backup`: kopia zapasowa (niżej).
+
+Logowanie: `ssh admin@tomaszherman.eu` (klucz `~/.ssh/id_ed25519`). `kubectl` i `helm` działają
+od razu dla `admin`, także w poleceniach `ssh admin@… '…'`: k3s zapisuje kubeconfig z grupą
+`admin` (`/etc/rancher/k3s/config.yaml`), a `~/.kube/config` to dowiązanie do niego.
+
+### Nowa wersja JobRadar
+CI publikuje obraz `ghcr.io/tomek93x/jobradar:sha-<commit>`. Na serwerze, w katalogu z kopią
+`deploy/` (`~/jobradar-deploy`, wgrywany przez `scp -r deploy/helm …`):
+```bash
+helm upgrade jobradar helm/jobradar -n jobradar -f helm/values-prod.yaml --set image.tag=sha-<commit>
+kubectl -n jobradar get pods -w      # nowy Job migracji, potem api i worker
+helm rollback jobradar <rewizja> -n jobradar   # gdyby coś poszło nie tak
+```
+
+Zmiana sekretów (np. nowy klucz Gemini) z Twojego komputera, w katalogu repo:
+```bash
+grep -v -e '^#' -e '^JOBRADAR_DB_PASSWORD=' -e '^$' .env.prod | ssh admin@tomaszherman.eu \
+  'kubectl -n jobradar create secret generic jobradar-secrets --from-env-file=/dev/stdin --dry-run=client -o yaml | kubectl apply -f - && kubectl -n jobradar rollout restart deploy'
+```
+
+### Kopie zapasowe
+- **Co i kiedy:** `/etc/cron.d/pg-backup` codziennie o 3:15 uruchamia `pg-backup`: osobny
+  `pg_dump -Fc` każdej bazy i `pg_dumpall --globals-only` (role). Pliki trafiają do
+  `/var/backups/postgres`, są trzymane 7 dni (właściciel `root:admin`, `0640`). Log:
+  `/var/log/pg-backup.log`.
+- **Pobranie na Twój komputer** (Git Bash na Windows albo dowolny terminal z `scp`):
+  ```bash
+  mkdir -p ~/backups/tomaszherman
+  scp 'admin@tomaszherman.eu:/var/backups/postgres/*' ~/backups/tomaszherman/
+  ```
+  Tylko najnowsza kopia JobRadar: `scp "admin@tomaszherman.eu:/var/backups/postgres/jobradar-$(date +%F).dump" .`
+  (przed 3:15 jest jeszcze wczorajsza). Pliki `globals-*.sql` zawierają hashe haseł ról:
+  trzymaj je jak sekrety.
+- **Kopia na żądanie:** `ssh admin@tomaszherman.eu sudo pg-backup`.
+- **Odtworzenie** (przy wdrożeniu sprawdzone na nowej, pustej bazie: 50 ofert):
+  ```bash
+  kubectl -n infra cp jobradar-2026-12-10.dump postgres-0:/tmp/r.dump
+  kubectl -n infra exec postgres-0 -- pg_restore -U postgres -d jobradar --clean --if-exists --no-owner --role=jobradar /tmp/r.dump
+  ```
+  Przed odtworzeniem zatrzymaj aplikację (`kubectl -n jobradar scale deploy --all --replicas=0`)
+  i włącz ją potem z powrotem (`--replicas=1`).
+
+### Kolejna aplikacja
+1. `printf '%s' "$HASLO" | sudo create-app-db nazwa` (hasło: litery i cyfry, np. `openssl rand -hex 32`).
+2. W jej sekretach: `postgresql://nazwa:$HASLO@postgres.infra.svc.cluster.local:5432/nazwa`
+   i `redis://:$HASLO_REDIS@redis.infra.svc.cluster.local:6379/1`.
+3. Ingress z hostem `nazwa.tomaszherman.eu` (rekord `*` już wskazuje na serwer) oraz
+   adnotacjami `cert-manager.io/cluster-issuer: letsencrypt-prod` i
+   `traefik.ingress.kubernetes.io/router.middlewares: infra-redirect-https@kubernetescrd`.
+4. Kopie zapasowe obejmą nową bazę automatycznie.
+5. Na stronie portfolio zamień kartę „Kolejny projekt” w `deploy/portfolio/index.html`.
+
+### Strona portfolio
+Jeden plik `deploy/portfolio/index.html` w ConfigMapie, serwowany przez nginx bez roota.
+Po zmianie:
+```bash
+scp deploy/portfolio/index.html admin@tomaszherman.eu:
+ssh admin@tomaszherman.eu 'kubectl -n portfolio create configmap portfolio-site --from-file=index.html --dry-run=client -o yaml | kubectl apply -f - && kubectl -n portfolio rollout restart deploy/portfolio'
+```
 
 ## Rozwiązywanie problemów
 

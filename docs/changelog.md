@@ -2,6 +2,28 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Wdrożenie produkcyjne (tomaszherman.eu)
+
+- **Serwer** (Contabo, Ubuntu 24.04): ufw (z zewnątrz tylko 22, 80, 443), fail2ban,
+  automatyczne aktualizacje bezpieczeństwa, SSH tylko kluczem (root bez hasła). Skrypty
+  w `deploy/server/`.
+- **Decyzja:** zamiast osobnego użytkownika `deploy` używany jest istniejący `admin` (sudo,
+  klucz), bo właściciel wyłączył już roota; drugi użytkownik z tymi samymi uprawnieniami nic
+  by nie dawał.
+- **k3s 1.37** z szyfrowaniem Secrets na dysku, cert-manager, wspólny `ClusterIssuer`.
+- **Układ pod wiele aplikacji** (`deploy/infra/`): jeden Postgres z pgvector i jeden Redis
+  z hasłem w przestrzeni `infra`; baza i rola na aplikację (`create-app-db`, hasło przez
+  stdin, rozszerzenia zakłada superużytkownik).
+- **JobRadar** na https://jobradar.tomaszherman.eu (`deploy/helm/values-prod.yaml`): wspólna
+  baza i Redis, tylko Arbeitnow, scrapery zablokowane (sprawdzone na serwerze), seed demo
+  i embeddingi Gemini w Jobie migracji.
+- **Portfolio** na https://tomaszherman.eu (`deploy/portfolio/`): statyczna strona w nginx bez
+  roota, jasny i ciemny motyw.
+- **Kopie zapasowe:** codziennie `pg_dump` każdej bazy i role, 7 dni; pobranie przez `scp`
+  i odtworzenie sprawdzone.
+- **Sekrety:** `.env.prod` i `.env.infra` (w `.gitignore`) trafiają do klastra przez stdin SSH,
+  bez wyświetlania.
+
 ## Podsumowanie: README i lista dla właściciela
 
 - **README:** sekcje „Demo”, „Co umie”, diagram architektury (Mermaid), galeria 12 zrzutów

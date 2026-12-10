@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tomasz Herman · Python Backend Developer</title>
+  <meta name="description" content="Tomasz Herman, Python Backend Developer. Projekty: JobRadar i kolejne.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='40' fill='none' stroke='%234f46e5' stroke-width='12'/><circle cx='50' cy='50' r='12' fill='%234f46e5'/></svg>">
+  <style>
+    :root {
+      --bg: #f7f7fb; --surface: #ffffff; --text: #1c1d26; --muted: #5b5e70;
+      --border: #e3e4ee; --accent: #4f46e5; --accent-soft: #eef0ff;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12131a; --surface: #1b1c25; --text: #ececf3; --muted: #a3a6b8;
+        --border: #2c2e3b; --accent: #8b85ff; --accent-soft: #24244a;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 4.5rem 1.5rem 3rem; }
+    header h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.1; margin: 0 0 .5rem; letter-spacing: -.02em; }
+    header .role { font-size: 1.25rem; color: var(--accent); font-weight: 600; margin: 0 0 1.25rem; }
+    header p { color: var(--muted); max-width: 40rem; margin: 0 0 1.75rem; }
+    .links { display: flex; gap: .75rem; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: .5rem; padding: .6rem 1.1rem;
+      border-radius: 999px; text-decoration: none; font-weight: 600; font-size: .95rem;
+      border: 1px solid var(--border); color: var(--text); background: var(--surface);
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn:hover { border-color: var(--accent); }
+    .btn:focus-visible, .card a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    h2 { font-size: 1.35rem; margin: 4rem 0 1.25rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 1.25rem; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 1.5rem; display: flex; flex-direction: column;
+    }
+    .card h3 { margin: 0 0 .4rem; font-size: 1.2rem; }
+    .card p { color: var(--muted); margin: 0 0 1rem; font-size: .95rem; }
+    .tags { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1.25rem; padding: 0; list-style: none; }
+    .tags li { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: .15rem .65rem; font-size: .8rem; font-weight: 600; }
+    .card .actions { margin-top: auto; display: flex; gap: 1rem; flex-wrap: wrap; }
+    .card .actions a { color: var(--accent); font-weight: 600; text-decoration: none; }
+    .card .actions a:hover { text-decoration: underline; }
+    .card.soon { border-style: dashed; background: transparent; justify-content: center; align-items: flex-start; }
+    .card.soon h3 { color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; margin-top: 4rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Tomasz Herman</h1>
+      <p class="role">Python Backend Developer</p>
+      <p>Buduję backendy w Pythonie: API w FastAPI, PostgreSQL, zadania w tle, integracje
+        z modelami językowymi i wdrożenia na Kubernetesie.</p>
+      <nav class="links" aria-label="Linki">
+        <a class="btn primary" href="https://jobradar.tomaszherman.eu">Zobacz JobRadar</a>
+        <a class="btn" href="https://github.com/Tomek93x">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <h2>Projekty</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>JobRadar</h3>
+          <p>Dopasowuje oferty pracy do CV: embeddingi w pgvector, wyszukiwarka hybrydowa
+            (pełny tekst + wektory), ocena dopasowania i pytania na rozmowę przez LLM,
+            tracker aplikacji i analiza widełek.</p>
+          <ul class="tags">
+            <li>FastAPI</li><li>PostgreSQL + pgvector</li><li>Redis + arq</li>
+            <li>HTMX</li><li>Gemini</li><li>k3s + Helm</li>
+          </ul>
+          <div class="actions">
+            <a href="https://jobradar.tomaszherman.eu">Demo →</a>
+            <a href="https://github.com/Tomek93x/jobradar">Kod źródłowy →</a>
+          </div>
+        </article>
+        <article class="card soon">
+          <h3>Kolejny projekt</h3>
+          <p>Wkrótce.</p>
+        </article>
+      </div>
+    </main>
+
+    <footer>© 2026 Tomasz Herman</footer>
+  </div>
+</body>
+</html>
