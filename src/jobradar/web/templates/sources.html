@@ -42,11 +42,12 @@
         <td>{{ totals.active_offers if totals else 0 }} / {{ totals.expired_offers if totals else 0 }}</td>
         <td>{% if totals %}{{ totals.created }} / {{ totals.updated }} / {{ totals.linked }} / {{ totals.errors }}{% else %}–{% endif %}</td>
         <td>
-          {% if totals and totals.last_run %}
+          {% if totals and totals.last_run and (local or totals.last_run.status != "skipped") %}
             {% set run = totals.last_run %}
-            {{ run.started_at.strftime("%d.%m %H:%M") }} · <span class="run-{{ run.status }}">{{ run.status }}</span>
-            {% if run.stop_reason and (local or run.status != "skipped") %}<br><small class="muted">{{ run.stop_reason }}</small>{% endif %}
-          {% else %}<span class="muted">jeszcze nie</span>{% endif %}
+            {{ run.started_at.strftime("%d.%m %H:%M") }} · <span class="run-{{ run.status }}">{{ run_status_label(run.status) }}</span>
+            {% if run.stop_reason %}<br><small class="muted">{{ run.stop_reason }}</small>{% endif %}
+          {% elif status.available %}<span class="muted">jeszcze nie</span>
+          {% else %}<span class="muted">–</span>{% endif %}
         </td>
       </tr>
     {% endfor %}
@@ -55,6 +56,8 @@
 </div>
 
 <h2>Historia uruchomień</h2>
+{# The public demo leaves out skipped runs: they only say that a source cannot run there. #}
+{% set runs = runs if local else runs|rejectattr("status", "equalto", "skipped")|list %}
 {% if runs %}
 <div class="overflow-auto">
 <table class="striped">
@@ -71,11 +74,11 @@
       <tr>
         <td>{{ run.started_at.strftime("%d.%m %H:%M") }}</td>
         <td>{{ source_label(run.source) }}</td>
-        <td class="run-{{ run.status }}">{{ run.status }}</td>
+        <td class="run-{{ run.status }}">{{ run_status_label(run.status) }}</td>
         <td>{{ run.requests }}</td><td>{{ run.offers_seen }}</td><td>{{ run.created }}</td>
         <td>{{ run.updated }}</td><td>{{ run.linked }}</td><td>{{ run.expired }}</td>
         <td>{{ run.errors }}</td>
-        <td><small>{{ run.stop_reason if run.stop_reason and (local or run.status != "skipped") else "" }}</small></td>
+        <td><small>{{ run.stop_reason or "" }}</small></td>
       </tr>
     {% endfor %}
   </tbody>

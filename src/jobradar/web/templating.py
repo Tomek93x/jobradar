@@ -73,3 +73,12 @@ def time_left(moment: datetime | None, now: datetime | None = None) -> str:
 
 
 templates.env.globals["time_left"] = time_left
+
+RUN_STATUS_LABELS = {
+    "ok": "ok",
+    "running": "w toku",
+    "stopped": "zatrzymane",
+    "skipped": "pominięte",
+    "error": "błąd",
+}
+templates.env.globals["run_status_label"] = lambda status: RUN_STATUS_LABELS.get(status, status)

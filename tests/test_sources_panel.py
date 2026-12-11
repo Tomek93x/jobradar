@@ -55,7 +55,8 @@ async def test_panel_shows_status_reasons_totals_and_history(
     assert "tylko lokalnie, u autora projektu" in html  # scrapers are locked in production
     assert "JOBRADAR_ENVIRONMENT" not in html and "ADZUNA" not in html
     assert "Adzuna" in html and "wkrótce" in html  # waiting for its API keys
-    assert html.count('class="run-stopped"') >= 1
+    assert html.count('class="run-stopped"') >= 1 and "zatrzymane" in html
+    assert "run-skipped" not in html and "pominięte" not in html  # not shown to visitors
 
 
 async def test_empty_history_explains_how_to_fetch(
@@ -69,3 +70,19 @@ async def test_empty_history_explains_how_to_fetch(
     local = (await client.get("/app/sources")).text
     assert "jobradar fetch --source NAZWA" in local
     assert "środowisko: <code>local</code>" in local and "JOBRADAR_ADZUNA_APP_ID" in local
+
+
+async def test_owner_sees_skipped_runs_locally(
+    client: AsyncClient, db_session: AsyncSession, app_settings: Settings
+) -> None:
+    app_settings.environment = "local"
+    await login(client, db_session)
+    db_session.add(
+        FetchRun(source="adzuna", started_at=datetime.now(UTC), status="skipped",
+                 stop_reason="Adzuna: ustaw JOBRADAR_ADZUNA_APP_ID")
+    )  # fmt: skip
+    await db_session.flush()
+
+    html = (await client.get("/app/sources")).text
+
+    assert 'class="run-skipped">pominięte' in html and "JOBRADAR_ADZUNA_APP_ID" in html
