@@ -325,6 +325,11 @@ Stan na 10.12.2026: VPS Contabo (Ubuntu 24.04, 6 vCPU, 11 GB RAM), k3s 1.37, cer
   e-mail wstawiany przy `kubectl apply`, nie ma go w repo) i middleware Traefika
   `infra/redirect-https` (przekierowanie HTTP → HTTPS ustawiane adnotacją przy Ingressie, nie
   globalnie, żeby wyzwanie HTTP-01 Let's Encrypt działało po zwykłym HTTP).
+- **HSTS:** middleware `infra/hsts` (`Strict-Transport-Security: max-age=31536000;
+  includeSubDomains`, bez `preload`) jest podpięty globalnie do entrypointu `websecure` w
+  `deploy/infra/traefik-config.yaml`, więc dostaje go każda strona na 443 bez adnotacji przy
+  Ingressie. Traefik dodaje nagłówek tylko do odpowiedzi HTTPS, więc HTTP-01 działa jak wcześniej.
+  Sprawdzenie: `curl -sI https://<host>/ | grep -i strict`.
 - **Adres odwiedzającego:** Traefik ma `externalTrafficPolicy: Local`
   (`deploy/infra/traefik-config.yaml`, `HelmChartConfig` dla Traefika z k3s). Przy domyślnym
   `Cluster` load balancer k3s podmieniał adres źródłowy i każda aplikacja widziała każdego

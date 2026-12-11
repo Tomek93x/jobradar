@@ -1,9 +1,26 @@
-# Traefik bundled with k3s: keep the visitor's IP address. With the default
-# externalTrafficPolicy "Cluster" the k3s service load balancer (svclb) rewrites the source
-# address, so every request reaches Traefik, and X-Forwarded-For in every app, as 10.42.0.1
-# and all per-IP limits are shared by every visitor. "Local" is safe on a single node.
-# Apply: kubectl apply -f deploy/infra/traefik-config.yaml (the k3s Helm controller then
-# upgrades Traefik).
+# Traefik bundled with k3s, shared by every site on tomaszherman.eu.
+# Apply: kubectl apply -f deploy/infra/traefik-config.yaml (the Middleware is created first;
+# the k3s Helm controller then upgrades Traefik).
+#
+# HSTS for every HTTPS site: the "hsts" Middleware is attached to the websecure entrypoint,
+# so each router on 443 sends Strict-Transport-Security without per-Ingress annotations.
+# Traefik adds the header only to HTTPS responses, so cert-manager's HTTP-01 challenge on
+# port 80 is unaffected. One year, including subdomains (all of them are served over HTTPS
+# by this Traefik with Let's Encrypt certificates); no "preload", which is hard to undo.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: hsts
+  namespace: infra
+spec:
+  headers:
+    stsSeconds: 31536000
+    stsIncludeSubdomains: true
+---
+# Keep the visitor's IP address: with the default externalTrafficPolicy "Cluster" the k3s
+# service load balancer (svclb) rewrites the source address, so every request reaches Traefik,
+# and X-Forwarded-For in every app, as 10.42.0.1 and all per-IP limits are shared by every
+# visitor. "Local" is safe on a single node.
 apiVersion: helm.cattle.io/v1
 kind: HelmChartConfig
 metadata:
@@ -14,3 +31,8 @@ spec:
     service:
       spec:
         externalTrafficPolicy: Local
+    ports:
+      websecure:
+        http:
+          middlewares:
+            - infra-hsts@kubernetescrd
