@@ -78,6 +78,7 @@ async def test_request_id_header_access_log_and_metric(
     assert sample("jobradar_http_request_duration_seconds_count", **labels) == before + 3
     access = [r for r in caplog.records if r.name == "jobradar.access"]
     assert access[1].__dict__["status"] == 200 and access[1].__dict__["route"] == "/health"
+    assert access[1].__dict__["client_ip"] == "127.0.0.1"  # the test client's address
 
 
 async def test_unknown_paths_share_one_route_label(client: AsyncClient) -> None:

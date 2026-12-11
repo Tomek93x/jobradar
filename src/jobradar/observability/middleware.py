@@ -49,6 +49,10 @@ class RequestContextMiddleware:
             label = template or "unmatched"
             HTTP_REQUEST_DURATION.labels(scope["method"], label, str(status)).observe(duration)
             if label != "/metrics":
+                # Behind Traefik uvicorn (--proxy-headers) has already put the visitor's
+                # address from X-Forwarded-For here: the same one the per-IP limits use.
+                client = scope.get("client")
+                client_ip = client[0] if client else None
                 logger.info(
                     "%s %s %s %.1f ms",
                     scope["method"],
@@ -56,6 +60,7 @@ class RequestContextMiddleware:
                     status,
                     duration * 1000,
                     extra={"method": scope["method"], "path": scope["path"], "route": label,
-                           "status": status, "duration_ms": round(duration * 1000, 1)},
+                           "status": status, "duration_ms": round(duration * 1000, 1),
+                           "client_ip": client_ip},
                 )  # fmt: skip
             request_id_var.reset(token)
