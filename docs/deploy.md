@@ -311,6 +311,7 @@ Stan na 10.12.2026: VPS Contabo (Ubuntu 24.04, 6 vCPU, 11 GB RAM), k3s 1.37, cer
 |---|---|---|
 | https://jobradar.tomaszherman.eu | JobRadar (chart `deploy/helm/jobradar`, `values-prod.yaml`) | `jobradar` |
 | https://tomaszherman.eu (i `www.`) | strona portfolio (`deploy/portfolio`) | `portfolio` |
+| https://airport.tomaszherman.eu | Airport Service (Django; chart i opis w [repozytorium airport-service](https://github.com/Tomek93x/airport-service/blob/main/docs/deploy.md)) | `airport` |
 | (wewnętrznie) | wspólny Postgres 17 + pgvector i Redis (`deploy/infra/infra.yaml`) | `infra` |
 
 ### Układ pod wiele aplikacji
