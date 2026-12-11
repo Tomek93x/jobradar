@@ -1,0 +1,16 @@
+# Traefik bundled with k3s: keep the visitor's IP address. With the default
+# externalTrafficPolicy "Cluster" the k3s service load balancer (svclb) rewrites the source
+# address, so every request reaches Traefik, and X-Forwarded-For in every app, as 10.42.0.1
+# and all per-IP limits are shared by every visitor. "Local" is safe on a single node.
+# Apply: kubectl apply -f deploy/infra/traefik-config.yaml (the k3s Helm controller then
+# upgrades Traefik).
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        externalTrafficPolicy: Local

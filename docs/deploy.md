@@ -325,6 +325,12 @@ Stan na 10.12.2026: VPS Contabo (Ubuntu 24.04, 6 vCPU, 11 GB RAM), k3s 1.37, cer
   e-mail wstawiany przy `kubectl apply`, nie ma go w repo) i middleware Traefika
   `infra/redirect-https` (przekierowanie HTTP → HTTPS ustawiane adnotacją przy Ingressie, nie
   globalnie, żeby wyzwanie HTTP-01 Let's Encrypt działało po zwykłym HTTP).
+- **Adres odwiedzającego:** Traefik ma `externalTrafficPolicy: Local`
+  (`deploy/infra/traefik-config.yaml`, `HelmChartConfig` dla Traefika z k3s). Przy domyślnym
+  `Cluster` load balancer k3s podmieniał adres źródłowy i każda aplikacja widziała każdego
+  odwiedzającego jako `10.42.0.1`, więc limity „per IP” były wspólne. Na jednym węźle
+  `Local` niczego nie psuje; adres trafia do aplikacji w `X-Forwarded-For` (JobRadar loguje go
+  w polu `client_ip` logu dostępowego).
 - **Sekrety:** `.env.infra` (hasło superużytkownika Postgresa i Redisa) i `.env.prod`
   (JobRadar) leżą tylko lokalnie, są w `.gitignore` i trafiają do klastra przez stdin SSH, bez
   wyświetlania. Secrets w k3s są szyfrowane na dysku (`--secrets-encryption`).
