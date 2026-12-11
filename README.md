@@ -53,7 +53,7 @@
 | src/jobradar/observability/instrumented.py |       79 |        8 |        0 |        0 |     90% |69, 85-87, 95, 126, 134-135 |
 | src/jobradar/observability/logs.py         |       41 |        2 |       12 |        0 |     96% |     43-44 |
 | src/jobradar/observability/metrics.py      |       19 |        0 |        0 |        0 |    100% |           |
-| src/jobradar/observability/middleware.py   |       38 |        2 |        6 |        1 |     93% |     26-27 |
+| src/jobradar/observability/middleware.py   |       40 |        2 |        6 |        1 |     93% |     26-27 |
 | src/jobradar/queue.py                      |       38 |        4 |        4 |        0 |     90% |54-55, 61-62 |
 | src/jobradar/repositories/\_\_init\_\_.py  |        0 |        0 |        0 |        0 |    100% |           |
 | src/jobradar/repositories/fetch\_stats.py  |       34 |        5 |        0 |        0 |     85% |42, 63-66, 73-74 |
@@ -102,7 +102,7 @@
 | src/jobradar/web/templating.py             |       51 |        1 |       16 |        1 |     97% |        67 |
 | src/jobradar/web/tracker.py                |       77 |       22 |        8 |        1 |     66% |47-49, 58, 61, 69-70, 80-84, 102-103, 125, 141, 143-150, 162 |
 | src/jobradar/worker.py                     |      103 |       25 |        8 |        1 |     73% |41-49, 53-57, 122-\>124, 130-132, 145-149, 155-157 |
-| **TOTAL**                                  | **4318** |  **457** |  **766** |   **69** | **88%** |           |
+| **TOTAL**                                  | **4320** |  **457** |  **766** |   **69** | **88%** |           |
 
 
 ## Setup coverage badge
