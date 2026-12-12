@@ -71,7 +71,7 @@
 | src/jobradar/seed/loader.py                |       43 |        1 |        6 |        1 |     96% |        91 |
 | src/jobradar/seed/runner.py                |       75 |        3 |       22 |        2 |     95% |91-92, 103 |
 | src/jobradar/services/\_\_init\_\_.py      |        0 |        0 |        0 |        0 |    100% |           |
-| src/jobradar/services/assessment.py        |      146 |        8 |       28 |        4 |     92% |130-131, 217, 222-\>262, 226, 257-260, 282-\>284 |
+| src/jobradar/services/assessment.py        |      146 |        7 |       28 |        4 |     93% |130-131, 217, 222-\>262, 257-260, 282-\>284 |
 | src/jobradar/services/evaluation.py        |      119 |        3 |       30 |        6 |     94% |109, 122, 200, 217-\>215, 219-\>197, 240-\>238 |
 | src/jobradar/services/fx.py                |       79 |        1 |        8 |        0 |     99% |       113 |
 | src/jobradar/services/guests.py            |       42 |       12 |        6 |        1 |     65% |45-48, 52, 55-56, 58-66, 68, 77 |
@@ -102,7 +102,7 @@
 | src/jobradar/web/templating.py             |       51 |        1 |       16 |        1 |     97% |        67 |
 | src/jobradar/web/tracker.py                |       77 |       22 |        8 |        1 |     66% |47-49, 58, 61, 69-70, 80-84, 102-103, 125, 141, 143-150, 162 |
 | src/jobradar/worker.py                     |      103 |       25 |        8 |        1 |     73% |41-49, 53-57, 122-\>124, 130-132, 145-149, 155-157 |
-| **TOTAL**                                  | **4320** |  **457** |  **766** |   **69** | **88%** |           |
+| **TOTAL**                                  | **4320** |  **456** |  **766** |   **69** | **88%** |           |
 
 
 ## Setup coverage badge
