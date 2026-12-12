@@ -311,6 +311,7 @@ Stan na 10.12.2026: VPS Contabo (Ubuntu 24.04, 6 vCPU, 11 GB RAM), k3s 1.37, cer
 |---|---|---|
 | https://jobradar.tomaszherman.eu | JobRadar (chart `deploy/helm/jobradar`, `values-prod.yaml`) | `jobradar` |
 | https://tomaszherman.eu (i `www.`) | strona portfolio (`deploy/portfolio`) | `portfolio` |
+| https://clipmind.tomaszherman.eu (i `clipmind-media.` dla MinIO) | ClipMind (chart i opis w [repozytorium clipmind](https://github.com/Tomek93x/clipmind/blob/main/docs/deploy.md)) | `clipmind` |
 | https://airport.tomaszherman.eu | Airport Service (Django; chart i opis w [repozytorium airport-service](https://github.com/Tomek93x/airport-service/blob/main/docs/deploy.md)) | `airport` |
 | (wewnętrznie) | wspólny Postgres 17 + pgvector i Redis (`deploy/infra/infra.yaml`) | `infra` |
 
@@ -320,8 +321,8 @@ Stan na 10.12.2026: VPS Contabo (Ubuntu 24.04, 6 vCPU, 11 GB RAM), k3s 1.37, cer
   (`REVOKE CONNECT FROM PUBLIC`). Rozszerzenia (`vector`, `unaccent`) zakłada superużytkownik,
   więc aplikacja nie potrzebuje dodatkowych uprawnień.
 - **Redis:** jeden, z hasłem, tylko na kolejki. Każda aplikacja używa innego numeru bazy
-  (JobRadar: `/0`, Task Manager: `/1`, KSeF Hub: `/2`, następna wolna: `/3`; Airport nie
-  używa Redisa).
+  (JobRadar: `/0`, Task Manager: `/1`, KSeF Hub: `/2`, ClipMind: `/3`, następna wolna: `/4`;
+  Airport i OrderFlow nie używają Redisa).
 - **TLS:** wspólny `ClusterIssuer` `letsencrypt-prod` (`deploy/infra/cluster-issuer.yaml`,
   e-mail wstawiany przy `kubectl apply`, nie ma go w repo) i middleware Traefika
   `infra/redirect-https` (przekierowanie HTTP → HTTPS ustawiane adnotacją przy Ingressie, nie
@@ -400,7 +401,7 @@ pobiera oferty o pełnej godzinie + 5 min. Sprawdzenie: panel „Źródła” al
 ### Kolejna aplikacja
 1. `printf '%s' "$HASLO" | sudo create-app-db nazwa` (hasło: litery i cyfry, np. `openssl rand -hex 32`).
 2. W jej sekretach: `postgresql://nazwa:$HASLO@postgres.infra.svc.cluster.local:5432/nazwa`
-   i `redis://:$HASLO_REDIS@redis.infra.svc.cluster.local:6379/3` (pierwszy wolny numer, patrz wyżej).
+   i `redis://:$HASLO_REDIS@redis.infra.svc.cluster.local:6379/4` (pierwszy wolny numer, patrz wyżej).
 3. Ingress z hostem `nazwa.tomaszherman.eu` (rekord `*` już wskazuje na serwer) oraz
    adnotacjami `cert-manager.io/cluster-issuer: letsencrypt-prod` i
    `traefik.ingress.kubernetes.io/router.middlewares: infra-redirect-https@kubernetescrd`.
