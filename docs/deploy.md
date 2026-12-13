@@ -413,7 +413,9 @@ pobiera oferty o pełnej godzinie + 5 min. Sprawdzenie: panel „Źródła” al
 Statyczna strona (HTML + Tailwind 4) w `deploy/portfolio`, serwowana przez nginx bez roota:
 - `site/`: `index.html` (tekst polski), `site.js` (angielski słownik, przełączniki, statusy),
   `theme.js` (motyw i język przed pierwszym renderem), ikony, `og.jpg` (podgląd 1200×630);
-- `img/`: zrzuty aplikacji w WebP (640, 800 i 1280 px);
+- `img/`: zrzuty aplikacji w WebP (640, 800 i 1280 px) i zdjęcie `photo-128/256.webp`
+  (1x i 2x, kwadrat wycięty z `src/photo.jpg`; koło i obwódkę robi CSS);
+- `src/og.html`: szablon `site/og.jpg`, renderowany zrzutem z przeglądarki 1200×630;
 - `nginx/`: konfiguracja z nagłówkami bezpieczeństwa, gzipem, rocznym cache zasobów
   (`?v=<hash>` dopisuje `stamp.py`) i endpointem `/status/<app>`;
 - `cv.pdf`: CV, poza gitem (`.gitignore`). Jeśli plik istnieje, wdrożenie go wgrywa i pokazuje
