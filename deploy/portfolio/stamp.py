@@ -27,7 +27,7 @@ text = re.sub(r"/([\w.-]+)\?v=[0-9a-f]*", stamp, HTML.read_text(encoding="utf-8"
 # "Download CV" is visible only when the (git-ignored) cv.pdf is there to be deployed.
 has_cv = (HERE / "cv.pdf").is_file()
 cv_attr = "" if has_cv else " hidden"
-text = re.sub(r"(<a [^>]*data-cv)( hidden)?>", lambda m: f"{m.group(1)}{cv_attr}>", text)
+text = re.sub(r"(<(?:a|li)\b[^>]*data-cv)( hidden)?>", lambda m: f"{m.group(1)}{cv_attr}>", text)
 
 HTML.write_text(text, encoding="utf-8", newline="\n")
 print(f"index.html: assets stamped, CV button {'shown' if has_cv else 'hidden'}")

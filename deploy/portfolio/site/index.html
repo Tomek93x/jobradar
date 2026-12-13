@@ -26,7 +26,7 @@
 
   <script src="/theme.js?v=e8b09a5413"></script>
   <link rel="stylesheet" href="/site.css?v=11d8ed47d3">
-  <script src="/site.js?v=1aeab6fe41" defer></script>
+  <script src="/site.js?v=b571a78fcd" defer></script>
   <script type="application/ld+json">
     {"@context": "https://schema.org", "@type": "Person", "name": "Tomasz Herman",
      "jobTitle": "Python Backend Developer", "url": "https://tomaszherman.eu/",
@@ -69,20 +69,19 @@
           width="128" height="128" fetchpriority="high" decoding="async" alt="Tomasz Herman">
         <h1 class="mt-8 text-4xl font-bold tracking-tight text-ink sm:text-6xl">Tomasz Herman</h1>
         <p class="mt-3 text-lg font-semibold text-accent sm:text-xl">Python Backend Developer</p>
-        <p class="mt-6 max-w-2xl text-lg leading-relaxed text-muted sm:text-xl" data-i18n="hero.tagline">Zaczynałem od infrastruktury IT, dziś buduję backendy w Pythonie. Łączę oba światy: piszę API i systemy oparte na LLM, a potem samodzielnie wdrażam je na produkcję w Kubernetesie.</p>
+        <p class="mt-6 max-w-2xl text-lg leading-relaxed text-muted sm:text-xl" data-i18n="hero.tagline">Zaczynałem od infrastruktury IT, dziś buduję backendy w Pythonie. Projektuję API i systemy oparte na LLM, a potem sam je wdrażam i utrzymuję na własnym serwerze z Kubernetesem.</p>
 
         <div class="mt-9 flex flex-wrap justify-center gap-3">
           <a class="btn btn-primary" href="#projekty">
             <span data-i18n="hero.projects">Zobacz projekty</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
           </a>
-          <!-- Shown only when deploy/portfolio/cv.pdf exists: stamp.py toggles "hidden" on data-cv -->
-          <a class="btn" href="/cv.pdf" download="Tomasz_Herman_CV.pdf" data-cv>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-            <span data-i18n="hero.cv">Pobierz CV</span>
-          </a>
         </div>
         <ul class="mt-4 flex flex-wrap justify-center gap-2" aria-label="Kontakt" data-i18n-attr="aria-label:hero.contact">
+          <!-- Shown only when deploy/portfolio/cv.pdf exists: stamp.py toggles "hidden" on data-cv -->
+          <li data-cv><a class="btn" href="/cv.pdf" download="Tomasz_Herman_CV.pdf">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+            <span data-i18n="hero.cv">Pobierz CV</span></a></li>
           <li><a class="btn" href="https://github.com/Tomek93x">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.82-.26.82-.57v-2.04c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.8 1.3 3.49 1 .11-.78.42-1.3.76-1.6-2.67-.31-5.47-1.34-5.47-5.94 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22v3.29c0 .32.21.69.82.57A12 12 0 0 0 12 .3"/></svg>
             GitHub</a></li>
@@ -97,9 +96,9 @@
         </ul>
 
         <dl class="mt-14 grid w-full max-w-2xl grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-surface/70 py-4 text-center shadow-sm">
-          <div class="flex flex-col px-2"><dt class="text-xs text-muted sm:text-sm" data-i18n="stats.apps">aplikacji online</dt><dd class="order-first text-2xl font-bold text-ink sm:text-3xl">6</dd></div>
-          <div class="flex flex-col px-2"><dt class="text-xs text-muted sm:text-sm" data-i18n="stats.infra">lata w IT</dt><dd class="order-first text-2xl font-bold text-ink sm:text-3xl">3+</dd></div>
-          <div class="flex flex-col px-2"><dt class="text-xs text-muted sm:text-sm" data-i18n="stats.k3s">własny klaster produkcyjny</dt><dd class="order-first text-2xl font-bold text-ink sm:text-3xl">k3s</dd></div>
+          <div class="flex flex-col px-2"><dt class="text-xs text-muted sm:text-sm" data-i18n="stats.apps">projektów online</dt><dd class="order-first text-2xl font-bold text-ink sm:text-3xl">6</dd></div>
+          <div class="flex flex-col px-2"><dt class="text-xs text-muted sm:text-sm" data-i18n="stats.infra">lata w IT</dt><dd class="order-first text-2xl font-bold text-ink sm:text-3xl">4+</dd></div>
+          <div class="flex flex-col px-2"><dt class="text-xs text-muted sm:text-sm" data-i18n="stats.python">lata backendu w Pythonie</dt><dd class="order-first text-2xl font-bold text-ink sm:text-3xl">3</dd></div>
         </dl>
       </div>
     </section>
@@ -318,7 +317,7 @@
             <p class="text-sm font-semibold text-accent" data-i18n="tl.py.when">od 2024</p>
             <h3 class="mt-1 text-lg font-bold text-ink">Python Backend Developer</h3>
             <p class="text-sm font-medium text-muted" data-i18n="tl.py.where">projekty własne i zlecenia</p>
-            <p class="mt-2 text-muted" data-i18n="tl.py.what">API w Django i FastAPI, systemy oparte na LLM (RAG, embeddingi, OCR) i ich wdrożenia na własnym klastrze k3s.</p>
+            <p class="mt-2 text-muted" data-i18n="tl.py.what">API w Django i FastAPI, systemy oparte na LLM (RAG, embeddingi, OCR) i ich wdrożenia na własnym serwerze z Kubernetesem (k3s).</p>
           </li>
           <li class="relative pb-10">
             <span class="absolute -start-[41px] top-1 size-4 rounded-full border-4 border-bg bg-muted" aria-hidden="true"></span>
@@ -353,7 +352,7 @@
     <section id="infrastruktura" class="section" aria-labelledby="infra-h">
       <p class="eyebrow" data-i18n="infra.eyebrow">Infrastruktura</p>
       <h2 id="infra-h" class="h2" data-i18n="infra.title">Jeden serwer, sześć aplikacji</h2>
-      <p class="lead" data-i18n="infra.lead">Wszystkie projekty działają na VPS z klastrem k3s, który skonfigurowałem i utrzymuję sam. Każda aplikacja ma własną przestrzeń nazw, chart Helm, sekrety oraz osobną bazę i rolę w PostgreSQL.</p>
+      <p class="lead" data-i18n="infra.lead">Wszystkie projekty działają na moim własnym serwerze z Kubernetesem (k3s), który skonfigurowałem i utrzymuję sam. Każda aplikacja ma własną przestrzeń nazw, chart Helm, sekrety oraz osobną bazę i rolę w PostgreSQL.</p>
 
       <figure class="mt-12 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-8">
         <!-- Wide layout -->
@@ -515,7 +514,7 @@
   <footer class="border-t border-line">
     <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-10 text-sm text-muted sm:flex-row">
       <p>© 2026 Tomasz Herman</p>
-      <p data-i18n="footer.made">Statyczna strona (HTML + Tailwind) serwowana przez nginx na tym samym klastrze k3s.</p>
+      <p data-i18n="footer.made">Statyczna strona (HTML + Tailwind) serwowana przez nginx na tym samym serwerze z Kubernetesem (k3s).</p>
       <a class="font-medium text-accent hover:underline" href="#top" data-i18n="footer.top">Do góry ↑</a>
     </div>
   </footer>
