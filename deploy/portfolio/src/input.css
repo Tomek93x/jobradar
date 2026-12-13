@@ -1,0 +1,108 @@
+@import "tailwindcss" source(none);
+@source "../site/index.html";
+@source "../site/site.js";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Colour tokens: light by default, dark under html.dark (set by theme.js before first paint). */
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --text: #0f172a;
+  --muted: #475569;
+  --line: #e2e8f0;
+  --accent: #4338ca;      /* links and accents on the background: 7.5:1 */
+  --accent-soft: #eef2ff;
+  --btn: #4f46e5;         /* white text on it: 6.3:1 */
+  --btn-hover: #4338ca;
+  --ok: #047857;
+  --down: #b91c1c;
+  color-scheme: light;
+}
+.dark {
+  --bg: #0b0e17;
+  --surface: #121624;
+  --surface-2: #181d2e;
+  --text: #e8eaf2;
+  --muted: #a3abc2;
+  --line: #262c40;
+  --accent: #a5b4fc;
+  --accent-soft: #1e2142;
+  --btn: #4f46e5;
+  --btn-hover: #5b54f0;
+  --ok: #34d399;
+  --down: #f87171;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-btn: var(--btn);
+  --color-btn-hover: var(--btn-hover);
+  --color-ok: var(--ok);
+  --color-down: var(--down);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+  /* English chosen: hide the Polish text until site.js swaps it (failsafe: show after 1.5 s). */
+  .i18n-pending body { visibility: hidden; animation: reveal 0s 1.5s forwards; }
+  @keyframes reveal { to { visibility: visible; } }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-line bg-surface px-5 py-2.5
+      text-sm font-semibold text-ink shadow-sm transition-colors hover:border-accent hover:text-accent;
+  }
+  .btn-primary { @apply border-btn bg-btn text-white hover:border-btn-hover hover:bg-btn-hover hover:text-white; }
+  .btn svg { @apply size-4 shrink-0; }
+  .icon-btn {
+    @apply inline-flex size-10 items-center justify-center rounded-full text-muted transition-colors
+      hover:bg-surface-2 hover:text-ink;
+  }
+  .section { @apply mx-auto max-w-6xl px-5 py-20 sm:py-24; }
+  .eyebrow { @apply text-xs font-semibold tracking-[0.18em] text-accent uppercase; }
+  .h2 { @apply mt-3 text-3xl font-bold tracking-tight text-ink sm:text-4xl; }
+  .lead { @apply mt-4 max-w-2xl text-lg text-muted; }
+  .chip { @apply rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent; }
+  .tech-chip { @apply rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-ink; }
+
+  /* Status badge on project cards: data-state = checking | ok | down */
+  .status {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/90 px-2.5 py-1 text-xs
+      font-medium text-muted backdrop-blur;
+  }
+  .status .dot { @apply size-2 rounded-full bg-muted/60; }
+  .status[data-state="checking"] .dot { animation: pulse 1.2s ease-in-out infinite; }
+  .status[data-state="ok"] { @apply text-ok; }
+  .status[data-state="ok"] .dot { @apply bg-ok; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+  .status[data-state="down"] { @apply text-down; }
+  .status[data-state="down"] .dot { @apply bg-down; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .status .dot { animation: none !important; } }
+
+  /* Infrastructure diagram */
+  .d-frame { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  .d-frame-k3s { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.5; }
+  .d-box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+  .d-box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  .d-line { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+  .d-dash { stroke-dasharray: 5 4; }
+  .d-title { fill: var(--text); font-size: 14px; font-weight: 650; }
+  .d-sub { fill: var(--muted); font-size: 11.5px; }
+  .d-label { fill: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .d-arrow { fill: var(--muted); }
+}

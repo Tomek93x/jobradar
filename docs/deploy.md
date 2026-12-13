@@ -406,15 +406,30 @@ pobiera oferty o pełnej godzinie + 5 min. Sprawdzenie: panel „Źródła” al
    adnotacjami `cert-manager.io/cluster-issuer: letsencrypt-prod` i
    `traefik.ingress.kubernetes.io/router.middlewares: infra-redirect-https@kubernetescrd`.
 4. Kopie zapasowe obejmą nową bazę automatycznie.
-5. Na stronie portfolio zamień kartę „Kolejny projekt” w `deploy/portfolio/index.html`.
+5. Dodaj kartę projektu na stronie portfolio (`deploy/portfolio/site/index.html`: karta,
+   zrzut w `img/`, wpis w mapach `/status` w `nginx/default.conf`, tłumaczenia w `site.js`).
 
 ### Strona portfolio
-Jeden plik `deploy/portfolio/index.html` w ConfigMapie, serwowany przez nginx bez roota.
-Po zmianie:
+Statyczna strona (HTML + Tailwind 4) w `deploy/portfolio`, serwowana przez nginx bez roota:
+- `site/`: `index.html` (tekst polski), `site.js` (angielski słownik, przełączniki, statusy),
+  `theme.js` (motyw i język przed pierwszym renderem), ikony, `og.jpg` (podgląd 1200×630);
+- `img/`: zrzuty aplikacji w WebP (640, 800 i 1280 px);
+- `nginx/`: konfiguracja z nagłówkami bezpieczeństwa, gzipem, rocznym cache zasobów
+  (`?v=<hash>` dopisuje `stamp.py`) i endpointem `/status/<app>`;
+- `cv.pdf`: CV, poza gitem (`.gitignore`). Jeśli plik istnieje, wdrożenie go wgrywa i pokazuje
+  przycisk „Pobierz CV”; jeśli nie, przycisk jest ukryty.
+
+`/status/<app>` pyta endpoint gotowości aplikacji wewnątrz klastra (przez usługę Traefika
+z nagłówkiem Host, a Airport bezpośrednio przez usługę Django) i zawsze odpowiada 200
+z nagłówkiem `X-App-Status: up` albo `down`; wynik jest cache'owany 30 s.
+
+Zmiana strony i wdrożenie (z własnego komputera, potrzebny Node do Tailwinda):
 ```bash
-scp deploy/portfolio/index.html admin@tomaszherman.eu:
-ssh admin@tomaszherman.eu 'kubectl -n portfolio create configmap portfolio-site --from-file=index.html --dry-run=client -o yaml | kubectl apply -f - && kubectl -n portfolio rollout restart deploy/portfolio'
+deploy/portfolio/build.sh     # CSS + hashe zasobów; zbudowany site.css jest w repo
+deploy/portfolio/deploy.sh    # build, ConfigMapy (każdy < 1 MiB), apply, restart
 ```
+Adresu e-mail nie ma w HTML: `site.js` składa link `mailto:` z odwróconych części
+(atrybuty `data-mail-*`), więc boty bez JavaScriptu go nie widzą.
 
 ## Rozwiązywanie problemów
 

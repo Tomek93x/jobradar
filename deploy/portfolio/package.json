@@ -1,0 +1,12 @@
+{
+  "name": "portfolio-site",
+  "private": true,
+  "description": "Build of the static portfolio page: Tailwind CSS only.",
+  "scripts": {
+    "build": "tailwindcss -i src/input.css -o site/site.css --minify"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "tailwindcss": "4.3.5"
+  }
+}

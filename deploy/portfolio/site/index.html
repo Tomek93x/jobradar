@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tomasz Herman · Python Backend Developer</title>
+  <meta name="description" content="Tomasz Herman: Python backend developer z doświadczeniem w infrastrukturze IT. API, systemy oparte na LLM i wdrożenia na Kubernetesie. Sześć projektów działających na produkcji.">
+  <link rel="canonical" href="https://tomaszherman.eu/">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="icon" href="/favicon.svg?v=fde352dac9" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png?v=db2e6f6866" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=cb9fc0e25d">
+
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://tomaszherman.eu/">
+  <meta property="og:site_name" content="Tomasz Herman">
+  <meta property="og:title" content="Tomasz Herman · Python Backend Developer">
+  <meta property="og:description" content="Zaczynałem od infrastruktury IT, dziś buduję backendy w Pythonie: API, systemy oparte na LLM i wdrożenia na Kubernetesie. Sześć projektów online.">
+  <meta property="og:image" content="https://tomaszherman.eu/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Tomasz Herman, Python Backend Developer: zrzuty ekranu projektów portfolio">
+  <meta property="og:locale" content="pl_PL">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <script src="/theme.js?v=e8b09a5413"></script>
+  <link rel="stylesheet" href="/site.css?v=da6939b469">
+  <script src="/site.js?v=1aeab6fe41" defer></script>
+  <script type="application/ld+json">
+    {"@context": "https://schema.org", "@type": "Person", "name": "Tomasz Herman",
+     "jobTitle": "Python Backend Developer", "url": "https://tomaszherman.eu/",
+     "sameAs": ["https://github.com/Tomek93x"]}
+  </script>
+</head>
+<body class="font-sans">
+  <a href="#main" class="sr-only z-50 rounded-full bg-btn px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3" data-i18n="skip">Przejdź do treści</a>
+
+  <header class="sticky top-0 z-40 border-b border-line/80 bg-bg/85 backdrop-blur">
+    <div class="mx-auto flex h-16 max-w-6xl items-center gap-4 px-5">
+      <a href="#top" class="flex items-center gap-2.5 font-semibold text-ink">
+        <span class="grid size-8 place-items-center rounded-lg bg-btn text-xs font-bold tracking-wide text-white" aria-hidden="true">TH</span>
+        <span>Tomasz Herman</span>
+      </a>
+      <nav class="ml-auto hidden items-center gap-1 text-sm font-medium md:flex" aria-label="Sekcje" data-i18n-attr="aria-label:nav.label">
+        <a class="rounded-full px-3 py-2 text-muted hover:text-ink" href="#projekty" data-i18n="nav.projects">Projekty</a>
+        <a class="rounded-full px-3 py-2 text-muted hover:text-ink" href="#o-mnie" data-i18n="nav.about">O mnie</a>
+        <a class="rounded-full px-3 py-2 text-muted hover:text-ink" href="#infrastruktura" data-i18n="nav.infra">Infrastruktura</a>
+        <a class="rounded-full px-3 py-2 text-muted hover:text-ink" href="#technologie" data-i18n="nav.tech">Technologie</a>
+      </nav>
+      <div class="ml-auto flex items-center gap-1 md:ml-2">
+        <button id="lang-toggle" type="button" class="icon-btn w-auto px-3 text-sm font-semibold" lang="en"><span data-code>EN</span><span class="sr-only" data-name>: switch to English</span></button>
+        <button id="theme-toggle" type="button" class="icon-btn" aria-label="Tryb ciemny" aria-pressed="false" data-i18n-attr="aria-label:theme.label">
+          <svg class="size-5 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg class="hidden size-5 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section id="top" class="relative overflow-hidden">
+      <div class="pointer-events-none absolute inset-x-0 -top-40 -z-10 mx-auto h-[28rem] max-w-4xl rounded-full bg-accent-soft opacity-70 blur-3xl" aria-hidden="true"></div>
+      <div class="mx-auto flex max-w-3xl flex-col items-center px-5 pt-16 pb-20 text-center sm:pt-24 sm:pb-28">
+        <!-- Photo: replace this block with
+             <img src="/avatar.webp" width="128" height="128" alt="Tomasz Herman" class="size-32 rounded-full object-cover ring-4 ring-surface shadow-lg"> -->
+        <div class="rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-400 p-1 shadow-lg" aria-hidden="true">
+          <div class="grid size-28 place-items-center rounded-full bg-surface text-3xl font-bold tracking-wide text-ink sm:size-32 sm:text-4xl">TH</div>
+        </div>
+        <h1 class="mt-8 text-4xl font-bold tracking-tight text-ink sm:text-6xl">Tomasz Herman</h1>
+        <p class="mt-3 text-lg font-semibold text-accent sm:text-xl">Python Backend Developer</p>
+        <p class="mt-6 max-w-2xl text-lg leading-relaxed text-muted sm:text-xl" data-i18n="hero.tagline">Zaczynałem od infrastruktury IT, dziś buduję backendy w Pythonie. Łączę oba światy: piszę API i systemy oparte na LLM, a potem samodzielnie wdrażam je na produkcję w Kubernetesie.</p>
+
+        <div class="mt-9 flex flex-wrap justify-center gap-3">
+          <a class="btn btn-primary" href="#projekty">
+            <span data-i18n="hero.projects">Zobacz projekty</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+          </a>
+          <!-- Shown only when deploy/portfolio/cv.pdf exists: stamp.py toggles "hidden" on data-cv -->
+          <a class="btn" href="/cv.pdf" download="Tomasz_Herman_CV.pdf" data-cv hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+            <span data-i18n="hero.cv">Pobierz CV</span>
+          </a>
+        </div>
+        <ul class="mt-4 flex flex-wrap justify-center gap-2" aria-label="Kontakt" data-i18n-attr="aria-label:hero.contact">
+          <li><a class="btn" href="https://github.com/Tomek93x">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.82-.26.82-.57v-2.04c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.8 1.3 3.49 1 .11-.78.42-1.3.76-1.6-2.67-.31-5.47-1.34-5.47-5.94 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22v3.29c0 .32.21.69.82.57A12 12 0 0 0 12 .3"/></svg>
+            GitHub</a></li>
+          <li><a class="btn" href="https://www.linkedin.com/in/tomasz-herman/">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0Z"/></svg>
+            LinkedIn</a></li>
+          <!-- E-mail: the address is not in the HTML; site.js builds the mailto link from the
+               reversed parts below, so scrapers that do not run JavaScript never see it. -->
+          <li data-mail-item hidden><a class="btn" href="#top" data-mail-user="namreh.zsamot.yp" data-mail-domain="moc.liamg">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+            E-mail</a></li>
+        </ul>
+
+        <dl class="mt-14 grid w-full max-w-2xl grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-surface/70 py-4 text-center shadow-sm">
+          <div class="flex flex-col px-2"><dt class="text-xs text-muted sm:text-sm" data-i18n="stats.apps">aplikacji online</dt><dd class="order-first text-2xl font-bold text-ink sm:text-3xl">6</dd></div>
+          <div class="flex flex-col px-2"><dt class="text-xs text-muted sm:text-sm" data-i18n="stats.infra">lata w IT</dt><dd class="order-first text-2xl font-bold text-ink sm:text-3xl">3+</dd></div>
+          <div class="flex flex-col px-2"><dt class="text-xs text-muted sm:text-sm" data-i18n="stats.k3s">własny klaster produkcyjny</dt><dd class="order-first text-2xl font-bold text-ink sm:text-3xl">k3s</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- Projects -->
+    <section id="projekty" class="section pt-8" aria-labelledby="projects-h">
+      <p class="eyebrow" data-i18n="projects.eyebrow">Portfolio</p>
+      <h2 id="projects-h" class="h2" data-i18n="projects.title">Projekty</h2>
+      <p class="lead" data-i18n="projects.lead">Sześć aplikacji działa na produkcji: każdą można otworzyć i wypróbować bez rejestracji. Kropka przy nazwie pokazuje, czy aplikacja właśnie odpowiada.</p>
+
+      <div class="mt-12 grid gap-8 lg:grid-cols-2">
+        <!-- JobRadar -->
+        <article class="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition-shadow hover:shadow-lg">
+          <div class="relative aspect-[16/10] overflow-hidden border-b border-line bg-surface-2">
+            <img class="size-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]" src="/jobradar-640.webp?v=4655769db4" srcset="/jobradar-640.webp?v=4655769db4 640w, /jobradar-800.webp?v=7af10a8bb4 800w, /jobradar-1280.webp?v=731c49095e 1280w" sizes="(min-width: 1152px) 540px, (min-width: 1024px) 46vw, 92vw" width="1280" height="800" loading="lazy" decoding="async"
+              alt="JobRadar: lista ofert dopasowanych do CV z procentem dopasowania" data-i18n-attr="alt:jobradar.alt">
+          </div>
+          <div class="flex flex-1 flex-col p-6 sm:p-7">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-xl font-bold text-ink">JobRadar</h3>
+              <span class="status" data-status="jobradar" data-state="checking"><span class="dot"></span><span class="label" data-i18n="status.checking">sprawdzam</span></span>
+            </div>
+            <p class="mt-3 text-ink/90" data-i18n="jobradar.problem">Przeglądanie setek ofert pracy zajmuje godziny. JobRadar sam wskazuje te, które naprawdę pasują do Twojego CV, i mówi dlaczego.</p>
+            <ul class="mt-4 space-y-2 text-sm text-muted">
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="jobradar.b1">Wyszukiwanie hybrydowe: pełny tekst w PostgreSQL połączony z embeddingami w pgvector</span></li>
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="jobradar.b2">LLM ocenia dopasowanie, wskazuje braki w CV i przygotowuje pytania na rozmowę</span></li>
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="jobradar.b3">Pobieranie ofert, embeddingi i raporty jako zadania w tle (Redis + arq)</span></li>
+            </ul>
+            <ul class="mt-5 flex flex-wrap gap-1.5" aria-label="Technologie" data-i18n-attr="aria-label:tags">
+              <li class="chip">FastAPI</li><li class="chip">pgvector</li><li class="chip">Redis + arq</li><li class="chip">HTMX</li><li class="chip">Gemini</li>
+            </ul>
+            <div class="mt-auto flex flex-wrap gap-2 pt-6">
+              <a class="btn btn-primary" href="https://jobradar.tomaszherman.eu">Demo<span class="sr-only">: JobRadar</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
+              <a class="btn" href="https://github.com/Tomek93x/jobradar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg>
+                <span data-i18n="code">Kod źródłowy</span><span class="sr-only">: JobRadar</span></a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Airport Service -->
+        <article class="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition-shadow hover:shadow-lg">
+          <div class="relative aspect-[16/10] overflow-hidden border-b border-line bg-surface-2">
+            <img class="size-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]" src="/airport-640.webp?v=53f88b4355" srcset="/airport-640.webp?v=53f88b4355 640w, /airport-800.webp?v=5e2ab24fde 800w, /airport-1280.webp?v=e407dec790 1280w" sizes="(min-width: 1152px) 540px, (min-width: 1024px) 46vw, 92vw" width="1280" height="800" loading="lazy" decoding="async"
+              alt="Airport Service: wyszukiwarka lotów i popularne kierunki" data-i18n-attr="alt:airport.alt">
+          </div>
+          <div class="flex flex-1 flex-col p-6 sm:p-7">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-xl font-bold text-ink">Airport Service</h3>
+              <span class="status" data-status="airport" data-state="checking"><span class="dot"></span><span class="label" data-i18n="status.checking">sprawdzam</span></span>
+            </div>
+            <p class="mt-3 text-ink/90" data-i18n="airport.problem">Rezerwacja lotu z wyborem miejsca na mapie kabiny, bez ryzyka, że dwie osoby kupią to samo miejsce.</p>
+            <ul class="mt-4 space-y-2 text-sm text-muted">
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="airport.b1">REST API w Django REST Framework: JWT, OpenAPI i sprzedaż biletów w transakcji chroniącej przed podwójną rezerwacją</span></li>
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="airport.b2">Frontend w React + TypeScript (Vite, TanStack Query) z typami generowanymi z OpenAPI</span></li>
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="airport.b3">Wolne miejsca liczone w SQL, bez zapytań N+1; wynik zmierzony w testach</span></li>
+            </ul>
+            <ul class="mt-5 flex flex-wrap gap-1.5" aria-label="Technologie" data-i18n-attr="aria-label:tags">
+              <li class="chip">Django REST Framework</li><li class="chip">React</li><li class="chip">TypeScript</li><li class="chip">PostgreSQL</li><li class="chip">JWT</li>
+            </ul>
+            <div class="mt-auto flex flex-wrap gap-2 pt-6">
+              <a class="btn btn-primary" href="https://airport.tomaszherman.eu">Demo<span class="sr-only">: Airport Service</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
+              <a class="btn" href="https://github.com/Tomek93x/airport-service">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg>
+                <span data-i18n="code">Kod źródłowy</span><span class="sr-only">: Airport Service</span></a>
+            </div>
+          </div>
+        </article>
+
+        <!-- KSeF Hub -->
+        <article class="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition-shadow hover:shadow-lg">
+          <div class="relative aspect-[16/10] overflow-hidden border-b border-line bg-surface-2">
+            <img class="size-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]" src="/ksef-640.webp?v=c55d22a34b" srcset="/ksef-640.webp?v=c55d22a34b 640w, /ksef-800.webp?v=0e8609df99 800w, /ksef-1280.webp?v=38b26418cd 1280w" sizes="(min-width: 1152px) 540px, (min-width: 1024px) 46vw, 92vw" width="1280" height="800" loading="lazy" decoding="async"
+              alt="KSeF Hub: faktura odczytana z PDF z oceną pewności pól i numerem KSeF" data-i18n-attr="alt:ksef.alt">
+          </div>
+          <div class="flex flex-1 flex-col p-6 sm:p-7">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-xl font-bold text-ink">KSeF Hub</h3>
+              <span class="status" data-status="ksef" data-state="checking"><span class="dot"></span><span class="label" data-i18n="status.checking">sprawdzam</span></span>
+            </div>
+            <p class="mt-3 text-ink/90" data-i18n="ksef.problem">Przepisywanie faktur do Krajowego Systemu e-Faktur ręcznie zajmuje czas i rodzi błędy. Tu wystarczy zdjęcie albo PDF.</p>
+            <ul class="mt-4 space-y-2 text-sm text-muted">
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="ksef.b1">OCR i LLM odczytują pola z oceną pewności; walidacja NIP-u, sum i stawek VAT</span></li>
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="ksef.b2">XML FA(3) sprawdzany oficjalnym schematem XSD, podpis XAdES i wysyłka do testowego KSeF 2.0 z odbiorem UPO</span></li>
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="ksef.b3">Wysyłka przez kolejkę, która nie wyśle tej samej faktury dwa razy</span></li>
+            </ul>
+            <ul class="mt-5 flex flex-wrap gap-1.5" aria-label="Technologie" data-i18n-attr="aria-label:tags">
+              <li class="chip">FastAPI</li><li class="chip">KSeF 2.0</li><li class="chip">XAdES + XSD</li><li class="chip">Gemini</li><li class="chip">Redis + arq</li>
+            </ul>
+            <div class="mt-auto flex flex-wrap gap-2 pt-6">
+              <a class="btn btn-primary" href="https://ksef.tomaszherman.eu">Demo<span class="sr-only">: KSeF Hub</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
+              <a class="btn" href="https://github.com/Tomek93x/ksef-hub">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg>
+                <span data-i18n="code">Kod źródłowy</span><span class="sr-only">: KSeF Hub</span></a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Task Manager -->
+        <article class="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition-shadow hover:shadow-lg">
+          <div class="relative aspect-[16/10] overflow-hidden border-b border-line bg-surface-2">
+            <img class="size-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]" src="/tasks-640.webp?v=81de6b3888" srcset="/tasks-640.webp?v=81de6b3888 640w, /tasks-800.webp?v=4958c235e4 800w, /tasks-1280.webp?v=af046e3bd8 1280w" sizes="(min-width: 1152px) 540px, (min-width: 1024px) 46vw, 92vw" width="1280" height="800" loading="lazy" decoding="async"
+              alt="Task Manager: dashboard z liczbą zadań, obciążeniem zespołu i wykresem ukończonych zadań" data-i18n-attr="alt:tasks.alt">
+          </div>
+          <div class="flex flex-1 flex-col p-6 sm:p-7">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-xl font-bold text-ink">IT Company Task Manager</h3>
+              <span class="status" data-status="tasks" data-state="checking"><span class="dot"></span><span class="label" data-i18n="status.checking">sprawdzam</span></span>
+            </div>
+            <p class="mt-3 text-ink/90" data-i18n="tasks.problem">Zadania zespołu IT rozrzucone po mailach i czatach łatwo zgubić. Tu wszystko jest na jednej tablicy, z terminami i przypomnieniami.</p>
+            <ul class="mt-4 space-y-2 text-sm text-muted">
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="tasks.b1">Kanban z przeciąganiem (HTMX), role i uprawnienia, historia zmian</span></li>
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="tasks.b2">Powiadomienia i przypomnienia o terminach wysyłane w tle (Celery + Redis)</span></li>
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="tasks.b3">REST API w DRF z dokumentacją OpenAPI (Swagger)</span></li>
+            </ul>
+            <ul class="mt-5 flex flex-wrap gap-1.5" aria-label="Technologie" data-i18n-attr="aria-label:tags">
+              <li class="chip">Django</li><li class="chip">HTMX + Tailwind</li><li class="chip">Celery</li><li class="chip">PostgreSQL</li><li class="chip">DRF</li>
+            </ul>
+            <div class="mt-auto flex flex-wrap gap-2 pt-6">
+              <a class="btn btn-primary" href="https://tasks.tomaszherman.eu">Demo<span class="sr-only">: Task Manager</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
+              <a class="btn" href="https://github.com/Tomek93x/it_company_task_manager">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg>
+                <span data-i18n="code">Kod źródłowy</span><span class="sr-only">: Task Manager</span></a>
+            </div>
+          </div>
+        </article>
+
+        <!-- OrderFlow -->
+        <article class="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition-shadow hover:shadow-lg">
+          <div class="relative aspect-[16/10] overflow-hidden border-b border-line bg-surface-2">
+            <img class="size-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]" src="/orderflow-640.webp?v=0c3063cbe1" srcset="/orderflow-640.webp?v=0c3063cbe1 640w, /orderflow-800.webp?v=d332ebb34b 800w, /orderflow-1280.webp?v=37ac64d1dc 1280w" sizes="(min-width: 1152px) 540px, (min-width: 1024px) 46vw, 92vw" width="1280" height="800" loading="lazy" decoding="async"
+              alt="OrderFlow: zamówienie przechodzące przez cztery serwisy krok po kroku" data-i18n-attr="alt:orderflow.alt">
+          </div>
+          <div class="flex flex-1 flex-col p-6 sm:p-7">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-xl font-bold text-ink">OrderFlow</h3>
+              <span class="status" data-status="orderflow" data-state="checking"><span class="dot"></span><span class="label" data-i18n="status.checking">sprawdzam</span></span>
+            </div>
+            <p class="mt-3 text-ink/90" data-i18n="orderflow.problem">Gdy płatność albo magazyn zawiedzie w połowie zamówienia, system musi sam posprzątać. OrderFlow pokazuje na żywo, jak to robi.</p>
+            <ul class="mt-4 space-y-2 text-sm text-muted">
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="orderflow.b1">Cztery mikroserwisy FastAPI rozmawiają zdarzeniami przez RabbitMQ</span></li>
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="orderflow.b2">Saga z kompensacją, transactional outbox, idempotentni konsumenci, retry z backoffem i DLQ</span></li>
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="orderflow.b3">Panel zdarzeń na żywo (SSE) i przełączniki awarii płatności, magazynu i brokera</span></li>
+            </ul>
+            <ul class="mt-5 flex flex-wrap gap-1.5" aria-label="Technologie" data-i18n-attr="aria-label:tags">
+              <li class="chip">FastAPI</li><li class="chip">RabbitMQ</li><li class="chip">Saga + outbox</li><li class="chip">PostgreSQL</li><li class="chip">SSE</li>
+            </ul>
+            <div class="mt-auto flex flex-wrap gap-2 pt-6">
+              <a class="btn btn-primary" href="https://orderflow.tomaszherman.eu">Demo<span class="sr-only">: OrderFlow</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
+              <a class="btn" href="https://github.com/Tomek93x/orderflow">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg>
+                <span data-i18n="code">Kod źródłowy</span><span class="sr-only">: OrderFlow</span></a>
+            </div>
+          </div>
+        </article>
+
+        <!-- ClipMind -->
+        <article class="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm transition-shadow hover:shadow-lg">
+          <div class="relative aspect-[16/10] overflow-hidden border-b border-line bg-surface-2">
+            <img class="size-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]" src="/clipmind-640.webp?v=049edf75ac" srcset="/clipmind-640.webp?v=049edf75ac 640w, /clipmind-800.webp?v=69b5d45281 800w, /clipmind-1280.webp?v=fd5be79fd1 1280w" sizes="(min-width: 1152px) 540px, (min-width: 1024px) 46vw, 92vw" width="1280" height="800" loading="lazy" decoding="async"
+              alt="ClipMind: odtwarzacz wykładu z przewijaną transkrypcją ze znacznikami czasu" data-i18n-attr="alt:clipmind.alt">
+          </div>
+          <div class="flex flex-1 flex-col p-6 sm:p-7">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-xl font-bold text-ink">ClipMind</h3>
+              <span class="status" data-status="clipmind" data-state="checking"><span class="dot"></span><span class="label" data-i18n="status.checking">sprawdzam</span></span>
+            </div>
+            <p class="mt-3 text-ink/90" data-i18n="clipmind.problem">W godzinnym nagraniu trudno znaleźć jedno zdanie. ClipMind pozwala przeszukać film i zapytać o jego treść.</p>
+            <ul class="mt-4 space-y-2 text-sm text-muted">
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="clipmind.b1">Wznawialny upload prosto do S3 (MinIO), potok zadań z postępem na żywo i streaming HLS w trzech jakościach</span></li>
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="clipmind.b2">Transkrypcja ze znacznikami czasu (Whisper lub Gemini), rozdziały, quiz i wyszukiwanie semantyczne w pgvector</span></li>
+              <li class="flex gap-2"><span class="text-accent" aria-hidden="true">›</span><span data-i18n="clipmind.b3">Czat o filmie (RAG) z klikalnymi źródłami i ochroną przed prompt injection</span></li>
+            </ul>
+            <ul class="mt-5 flex flex-wrap gap-1.5" aria-label="Technologie" data-i18n-attr="aria-label:tags">
+              <li class="chip">FastAPI</li><li class="chip">ffmpeg + HLS</li><li class="chip">Whisper</li><li class="chip">pgvector (RAG)</li><li class="chip">MinIO</li>
+            </ul>
+            <div class="mt-auto flex flex-wrap gap-2 pt-6">
+              <a class="btn btn-primary" href="https://clipmind.tomaszherman.eu">Demo<span class="sr-only">: ClipMind</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></a>
+              <a class="btn" href="https://github.com/Tomek93x/clipmind">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg>
+                <span data-i18n="code">Kod źródłowy</span><span class="sr-only">: ClipMind</span></a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- About -->
+    <section id="o-mnie" class="border-y border-line bg-surface/60" aria-labelledby="about-h">
+      <div class="section grid gap-14 lg:grid-cols-[1fr_1.15fr]">
+        <div>
+          <p class="eyebrow" data-i18n="about.eyebrow">O mnie</p>
+          <h2 id="about-h" class="h2" data-i18n="about.title">Od serwerowni do backendu</h2>
+          <p class="mt-6 text-lg leading-relaxed text-muted" data-i18n="about.p1">Przez prawie dwa lata utrzymywałem systemy, które nie mogą przestać działać: monitorowałem 24/7 serwery bankowe, obsługiwałem incydenty według ITIL, robiłem kopie zapasowe i wdrażałem poprawki bezpieczeństwa. Później administrowałem serwerami Linux i Windows w chmurze.</p>
+          <p class="mt-4 text-lg leading-relaxed text-muted" data-i18n="about.p2">Od 2024 roku piszę backendy w Pythonie. Każdy projekt prowadzę od pierwszego commita do działającej produkcji: testy, CI/CD, obraz kontenera, chart Helm i kopie zapasowe. Wiem, co dzieje się z aplikacją po wdrożeniu, i projektuję ją tak, żeby dało się ją utrzymać.</p>
+          <div class="mt-8 flex items-center gap-4 rounded-2xl border border-line bg-surface p-5 shadow-sm">
+            <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent" aria-hidden="true">
+              <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.48 12.89 17 22l-5-3-5 3 1.52-9.11"/></svg>
+            </span>
+            <div>
+              <p class="font-semibold text-ink">AWS Certified Cloud Practitioner</p>
+              <p class="text-sm text-muted" data-i18n="about.cert">Certyfikat Amazon Web Services</p>
+            </div>
+          </div>
+        </div>
+
+        <ol class="relative border-s-2 border-line ps-8" aria-label="Doświadczenie" data-i18n-attr="aria-label:about.timeline">
+          <li class="relative pb-10">
+            <span class="absolute -start-[41px] top-1 size-4 rounded-full border-4 border-bg bg-btn" aria-hidden="true"></span>
+            <p class="text-sm font-semibold text-accent" data-i18n="tl.py.when">od 2024</p>
+            <h3 class="mt-1 text-lg font-bold text-ink">Python Backend Developer</h3>
+            <p class="text-sm font-medium text-muted" data-i18n="tl.py.where">projekty własne i zlecenia</p>
+            <p class="mt-2 text-muted" data-i18n="tl.py.what">API w Django i FastAPI, systemy oparte na LLM (RAG, embeddingi, OCR) i ich wdrożenia na własnym klastrze k3s.</p>
+          </li>
+          <li class="relative pb-10">
+            <span class="absolute -start-[41px] top-1 size-4 rounded-full border-4 border-bg bg-muted" aria-hidden="true"></span>
+            <p class="text-sm font-semibold text-accent" data-i18n="tl.agileo.when">01.2025 – 06.2025</p>
+            <h3 class="mt-1 text-lg font-bold text-ink">IT Specialist · Agileo</h3>
+            <p class="mt-2 text-muted" data-i18n="tl.agileo.what">Wdrożenie systemu zgłoszeń i inwentaryzacji sprzętu GLPI, wsparcie użytkowników i skrypt w Pythonie automatyzujący rozliczenia pracowników.</p>
+          </li>
+          <li class="relative pb-10">
+            <span class="absolute -start-[41px] top-1 size-4 rounded-full border-4 border-bg bg-muted" aria-hidden="true"></span>
+            <p class="text-sm font-semibold text-accent" data-i18n="tl.statscore.when">06.2024 – 12.2024</p>
+            <h3 class="mt-1 text-lg font-bold text-ink">Platform Operations Representative · Statscore</h3>
+            <p class="mt-2 text-muted" data-i18n="tl.statscore.what">Wsparcie techniczne platformy danych sportowych, diagnozowanie i zgłaszanie błędów, współpraca z zespołem deweloperskim.</p>
+          </li>
+          <li class="relative pb-10">
+            <span class="absolute -start-[41px] top-1 size-4 rounded-full border-4 border-bg bg-muted" aria-hidden="true"></span>
+            <p class="text-sm font-semibold text-accent" data-i18n="tl.hostersi.when">01.2024 – 06.2024</p>
+            <h3 class="mt-1 text-lg font-bold text-ink">Junior Administrator · Hostersi</h3>
+            <p class="mt-2 text-muted" data-i18n="tl.hostersi.what">Administracja serwerami Linux i Windows w AWS, Azure i GCP, monitoring (Nagios, Observium), skrypty w Pythonie do analizy logów.</p>
+          </li>
+          <li class="relative">
+            <span class="absolute -start-[41px] top-1 size-4 rounded-full border-4 border-bg bg-muted" aria-hidden="true"></span>
+            <p class="text-sm font-semibold text-accent" data-i18n="tl.kyndryl.when">04.2022 – 12.2023</p>
+            <h3 class="mt-1 text-lg font-bold text-ink">Kyndryl</h3>
+            <p class="text-sm font-medium text-muted">IBM i First Level Support · OCC Decentral Support</p>
+            <p class="mt-2 text-muted" data-i18n="tl.kyndryl.what">Monitoring 24/7 serwerów bankowych, incydenty i zmiany według ITIL, kopie zapasowe i poprawki bezpieczeństwa na ponad 50 serwerach.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Infrastructure -->
+    <section id="infrastruktura" class="section" aria-labelledby="infra-h">
+      <p class="eyebrow" data-i18n="infra.eyebrow">Infrastruktura</p>
+      <h2 id="infra-h" class="h2" data-i18n="infra.title">Jeden serwer, sześć aplikacji</h2>
+      <p class="lead" data-i18n="infra.lead">Wszystkie projekty działają na VPS z klastrem k3s, który skonfigurowałem i utrzymuję sam. Każda aplikacja ma własną przestrzeń nazw, chart Helm, sekrety oraz osobną bazę i rolę w PostgreSQL.</p>
+
+      <figure class="mt-12 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-8">
+        <!-- Wide layout -->
+        <svg class="hidden w-full md:block" viewBox="0 0 1000 452" role="img" aria-labelledby="dw-t">
+          <title id="dw-t" data-i18n="infra.svg">Schemat: GitHub Actions buduje obrazy do GHCR; na VPS działa k3s z Traefikiem i cert-managerem, sześcioma aplikacjami oraz wspólnym PostgreSQL i Redisem; bazy mają codzienne kopie zapasowe.</title>
+          <defs><marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow" d="M0 0 10 5 0 10z"/></marker></defs>
+          <!-- outside the server -->
+          <rect class="d-box" x="10" y="48" width="196" height="64" rx="12"/>
+          <text class="d-title" x="108" y="76" text-anchor="middle" data-i18n="d.users">Użytkownicy</text>
+          <text class="d-sub" x="108" y="96" text-anchor="middle">HTTPS</text>
+          <rect class="d-box" x="10" y="236" width="196" height="64" rx="12"/>
+          <text class="d-title" x="108" y="264" text-anchor="middle">GitHub Actions</text>
+          <text class="d-sub" x="108" y="284" text-anchor="middle" data-i18n="d.ci">testy · lint · build</text>
+          <rect class="d-box" x="10" y="348" width="196" height="64" rx="12"/>
+          <text class="d-title" x="108" y="376" text-anchor="middle">GHCR</text>
+          <text class="d-sub" x="108" y="396" text-anchor="middle" data-i18n="d.images">obrazy kontenerów</text>
+          <path class="d-line" d="M108 300v44" marker-end="url(#aw)"/>
+          <!-- server -->
+          <rect class="d-frame" x="240" y="8" width="750" height="436" rx="18"/>
+          <text class="d-label" x="262" y="34">VPS · Ubuntu 24.04</text>
+          <rect class="d-frame-k3s" x="258" y="48" width="714" height="380" rx="14"/>
+          <text class="d-label" x="278" y="72">k3s</text>
+          <rect class="d-box-accent" x="278" y="84" width="330" height="60" rx="10"/>
+          <text class="d-title" x="443" y="110" text-anchor="middle">Traefik</text>
+          <text class="d-sub" x="443" y="129" text-anchor="middle" data-i18n="d.ingress">ingress · routing po domenach</text>
+          <rect class="d-box" x="624" y="84" width="328" height="60" rx="10"/>
+          <text class="d-title" x="788" y="110" text-anchor="middle">cert-manager</text>
+          <text class="d-sub" x="788" y="129" text-anchor="middle" data-i18n="d.certs">certyfikaty Let's Encrypt</text>
+          <path class="d-line d-dash" d="M624 114h-14" marker-end="url(#aw)"/>
+          <path class="d-line" d="M206 80h50q12 0 12 12v22h6" marker-end="url(#aw)"/>
+          <!-- apps -->
+          <path class="d-line" d="M443 144v22M333 166h564M333 166v16M445 166v16M557 166v16M669 166v16M781 166v16M893 166v16"/>
+          <g class="d-apps">
+            <rect class="d-box" x="282" y="184" width="102" height="52" rx="10"/><text class="d-title" x="333" y="215" text-anchor="middle">JobRadar</text>
+            <rect class="d-box" x="394" y="184" width="102" height="52" rx="10"/><text class="d-title" x="445" y="215" text-anchor="middle">Airport</text>
+            <rect class="d-box" x="506" y="184" width="102" height="52" rx="10"/><text class="d-title" x="557" y="215" text-anchor="middle">KSeF Hub</text>
+            <rect class="d-box" x="618" y="184" width="102" height="52" rx="10"/><text class="d-title" x="669" y="215" text-anchor="middle">Tasks</text>
+            <rect class="d-box" x="730" y="184" width="102" height="52" rx="10"/><text class="d-title" x="781" y="215" text-anchor="middle">OrderFlow</text>
+            <rect class="d-box" x="842" y="184" width="102" height="52" rx="10"/><text class="d-title" x="893" y="215" text-anchor="middle">ClipMind</text>
+          </g>
+          <text class="d-sub" x="613" y="258" text-anchor="middle" data-i18n="d.apps">każda aplikacja: własna przestrzeń nazw, chart Helm i sekrety</text>
+          <path class="d-line" d="M206 380h30q8 0 8-8V218q0-8 8-8h26" marker-end="url(#aw)"/>
+          <text class="d-sub" x="108" y="436" text-anchor="middle">helm upgrade → k3s</text>
+          <!-- shared data -->
+          <path class="d-line" d="M613 266v24M443 290h256M443 290v14M699 290v14"/>
+          <rect class="d-box" x="278" y="306" width="330" height="64" rx="10"/>
+          <text class="d-title" x="443" y="333" text-anchor="middle">PostgreSQL 17 + pgvector</text>
+          <text class="d-sub" x="443" y="353" text-anchor="middle" data-i18n="d.pg">osobna baza i rola dla każdej aplikacji</text>
+          <rect class="d-box" x="624" y="306" width="150" height="64" rx="10"/>
+          <text class="d-title" x="699" y="333" text-anchor="middle">Redis</text>
+          <text class="d-sub" x="699" y="353" text-anchor="middle" data-i18n="d.redis">kolejki zadań</text>
+          <rect class="d-box" x="790" y="306" width="162" height="64" rx="10"/>
+          <text class="d-title" x="871" y="333" text-anchor="middle" data-i18n="d.backup">Kopie zapasowe</text>
+          <text class="d-sub" x="871" y="353" text-anchor="middle" data-i18n="d.backup.sub">pg_dump codziennie</text>
+          <path class="d-line d-dash" d="M443 370v26h428v-24" marker-end="url(#aw)"/>
+        </svg>
+
+        <!-- Narrow layout (phones) -->
+        <svg class="w-full md:hidden" viewBox="0 0 360 800" role="img" aria-labelledby="dn-t">
+          <title id="dn-t" data-i18n="infra.svg">Schemat: GitHub Actions buduje obrazy do GHCR; na VPS działa k3s z Traefikiem i cert-managerem, sześcioma aplikacjami oraz wspólnym PostgreSQL i Redisem; bazy mają codzienne kopie zapasowe.</title>
+          <defs><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrow" d="M0 0 10 5 0 10z"/></marker></defs>
+          <rect class="d-box" x="70" y="4" width="220" height="52" rx="12"/>
+          <text class="d-title" x="180" y="27" text-anchor="middle" data-i18n="d.users">Użytkownicy</text>
+          <text class="d-sub" x="180" y="45" text-anchor="middle">HTTPS</text>
+          <path class="d-line" d="M180 56v74" marker-end="url(#an)"/>
+          <rect class="d-frame" x="4" y="68" width="352" height="560" rx="16"/>
+          <text class="d-label" x="20" y="90">VPS · Ubuntu 24.04</text>
+          <rect class="d-frame-k3s" x="16" y="100" width="328" height="516" rx="12"/>
+          <text class="d-label" x="30" y="122">k3s</text>
+          <rect class="d-box-accent" x="28" y="132" width="304" height="52" rx="10"/>
+          <text class="d-title" x="180" y="154" text-anchor="middle">Traefik</text>
+          <text class="d-sub" x="180" y="172" text-anchor="middle" data-i18n="d.ingress">ingress · routing po domenach</text>
+          <rect class="d-box" x="28" y="196" width="304" height="52" rx="10"/>
+          <text class="d-title" x="180" y="218" text-anchor="middle">cert-manager</text>
+          <text class="d-sub" x="180" y="236" text-anchor="middle" data-i18n="d.certs">certyfikaty Let's Encrypt</text>
+          <rect class="d-box" x="28" y="262" width="148" height="44" rx="10"/><text class="d-title" x="102" y="289" text-anchor="middle">JobRadar</text>
+          <rect class="d-box" x="184" y="262" width="148" height="44" rx="10"/><text class="d-title" x="258" y="289" text-anchor="middle">Airport</text>
+          <rect class="d-box" x="28" y="314" width="148" height="44" rx="10"/><text class="d-title" x="102" y="341" text-anchor="middle">KSeF Hub</text>
+          <rect class="d-box" x="184" y="314" width="148" height="44" rx="10"/><text class="d-title" x="258" y="341" text-anchor="middle">Tasks</text>
+          <rect class="d-box" x="28" y="366" width="148" height="44" rx="10"/><text class="d-title" x="102" y="393" text-anchor="middle">OrderFlow</text>
+          <rect class="d-box" x="184" y="366" width="148" height="44" rx="10"/><text class="d-title" x="258" y="393" text-anchor="middle">ClipMind</text>
+          <path class="d-line" d="M180 410v22"/>
+          <rect class="d-box" x="28" y="434" width="304" height="52" rx="10"/>
+          <text class="d-title" x="180" y="456" text-anchor="middle">PostgreSQL 17 + pgvector</text>
+          <text class="d-sub" x="180" y="474" text-anchor="middle" data-i18n="d.pg">osobna baza i rola dla każdej aplikacji</text>
+          <rect class="d-box" x="28" y="494" width="148" height="52" rx="10"/>
+          <text class="d-title" x="102" y="516" text-anchor="middle">Redis</text>
+          <text class="d-sub" x="102" y="534" text-anchor="middle" data-i18n="d.redis">kolejki zadań</text>
+          <rect class="d-box" x="184" y="494" width="148" height="52" rx="10"/>
+          <text class="d-title" x="258" y="516" text-anchor="middle" data-i18n="d.backup">Kopie zapasowe</text>
+          <text class="d-sub" x="258" y="534" text-anchor="middle" data-i18n="d.backup.sub">pg_dump codziennie</text>
+          <text class="d-sub" x="180" y="574" text-anchor="middle" data-i18n="d.apps.short">każda aplikacja: własna przestrzeń nazw,</text>
+          <text class="d-sub" x="180" y="592" text-anchor="middle" data-i18n="d.apps.short2">chart Helm i sekrety</text>
+          <path class="d-line" d="M180 690v-58" marker-end="url(#an)"/>
+          <text class="d-sub" x="190" y="666">helm upgrade</text>
+          <rect class="d-box" x="70" y="690" width="220" height="44" rx="12"/>
+          <text class="d-title" x="180" y="717" text-anchor="middle">GHCR</text>
+          <path class="d-line" d="M180 754v-16" marker-end="url(#an)"/>
+          <rect class="d-box" x="70" y="754" width="220" height="44" rx="12"/>
+          <text class="d-title" x="180" y="781" text-anchor="middle">GitHub Actions</text>
+        </svg>
+      </figure>
+
+      <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <li class="rounded-2xl border border-line bg-surface p-5">
+          <p class="font-semibold text-ink" data-i18n="infra.c1.t">Ruch i certyfikaty</p>
+          <p class="mt-2 text-sm text-muted" data-i18n="infra.c1">Traefik kieruje ruch po domenach i wymusza HTTPS, cert-manager sam odnawia certyfikaty Let's Encrypt.</p>
+        </li>
+        <li class="rounded-2xl border border-line bg-surface p-5">
+          <p class="font-semibold text-ink" data-i18n="infra.c2.t">Wspólne dane</p>
+          <p class="mt-2 text-sm text-muted" data-i18n="infra.c2">Jeden PostgreSQL 17 z pgvector (osobna baza i rola dla każdej aplikacji) i jeden Redis z osobnym numerem bazy na aplikację.</p>
+        </li>
+        <li class="rounded-2xl border border-line bg-surface p-5">
+          <p class="font-semibold text-ink">CI/CD</p>
+          <p class="mt-2 text-sm text-muted" data-i18n="infra.c3">GitHub Actions uruchamia testy, linter i sprawdzanie typów, buduje obraz i publikuje go w GHCR. Wdrożenie to helm upgrade z tagiem commita.</p>
+        </li>
+        <li class="rounded-2xl border border-line bg-surface p-5">
+          <p class="font-semibold text-ink" data-i18n="infra.c4.t">Kopie zapasowe</p>
+          <p class="mt-2 text-sm text-muted" data-i18n="infra.c4">Codzienny pg_dump każdej bazy i ról, przechowywany na serwerze przez 7 dni.</p>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Technologies -->
+    <section id="technologie" class="border-t border-line bg-surface/60" aria-labelledby="tech-h">
+      <div class="section">
+        <p class="eyebrow" data-i18n="tech.eyebrow">Technologie</p>
+        <h2 id="tech-h" class="h2" data-i18n="tech.title">Z czym pracuję</h2>
+        <div class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="rounded-2xl border border-line bg-surface p-6">
+            <h3 class="font-semibold text-ink">Backend</h3>
+            <ul class="mt-4 flex flex-wrap gap-2">
+              <li class="tech-chip">Python</li><li class="tech-chip">FastAPI</li><li class="tech-chip">Django</li><li class="tech-chip">Django REST Framework</li><li class="tech-chip">Pydantic</li><li class="tech-chip">SQLAlchemy</li><li class="tech-chip">asyncio</li><li class="tech-chip">Celery</li><li class="tech-chip">arq</li><li class="tech-chip">RabbitMQ</li><li class="tech-chip">pytest</li><li class="tech-chip">HTMX</li>
+            </ul>
+          </div>
+          <div class="rounded-2xl border border-line bg-surface p-6">
+            <h3 class="font-semibold text-ink" data-i18n="tech.db">Bazy danych</h3>
+            <ul class="mt-4 flex flex-wrap gap-2">
+              <li class="tech-chip">PostgreSQL</li><li class="tech-chip">pgvector</li><li class="tech-chip">Redis</li><li class="tech-chip">MongoDB</li><li class="tech-chip">Alembic</li><li class="tech-chip" data-i18n="tech.fts">wyszukiwanie pełnotekstowe</li><li class="tech-chip">S3 / MinIO</li>
+            </ul>
+          </div>
+          <div class="rounded-2xl border border-line bg-surface p-6">
+            <h3 class="font-semibold text-ink">AI / LLM</h3>
+            <ul class="mt-4 flex flex-wrap gap-2">
+              <li class="tech-chip">Google Gemini</li><li class="tech-chip">RAG</li><li class="tech-chip" data-i18n="tech.emb">embeddingi</li><li class="tech-chip">faster-whisper</li><li class="tech-chip">OCR</li><li class="tech-chip">structured output</li><li class="tech-chip" data-i18n="tech.pi">ochrona przed prompt injection</li>
+            </ul>
+          </div>
+          <div class="rounded-2xl border border-line bg-surface p-6">
+            <h3 class="font-semibold text-ink">DevOps</h3>
+            <ul class="mt-4 flex flex-wrap gap-2">
+              <li class="tech-chip">Docker</li><li class="tech-chip">Kubernetes (k3s)</li><li class="tech-chip">Helm</li><li class="tech-chip">Traefik</li><li class="tech-chip">cert-manager</li><li class="tech-chip">GitHub Actions</li><li class="tech-chip">Terraform</li><li class="tech-chip">AWS</li><li class="tech-chip">Linux</li><li class="tech-chip">nginx</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-line">
+    <div class="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-10 text-sm text-muted sm:flex-row">
+      <p>© 2026 Tomasz Herman</p>
+      <p data-i18n="footer.made">Statyczna strona (HTML + Tailwind) serwowana przez nginx na tym samym klastrze k3s.</p>
+      <a class="font-medium text-accent hover:underline" href="#top" data-i18n="footer.top">Do góry ↑</a>
+    </div>
+  </footer>
+</body>
+</html>

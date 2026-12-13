@@ -32,3 +32,9 @@ Thumbs.db
 # Daily reports written by the worker (JOBRADAR_REPORT_DIR)
 /reports/
 /.tools/
+
+# Portfolio page build
+deploy/portfolio/node_modules/
+
+# CV for the portfolio page: deployed, never committed
+deploy/portfolio/cv.pdf
