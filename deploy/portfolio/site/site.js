@@ -11,7 +11,7 @@
     "nav.infra": "Infrastructure",
     "nav.tech": "Tech stack",
     "theme.label": "Dark mode",
-    "hero.tagline": "I started in IT infrastructure and now build Python backends. I design APIs and LLM-powered systems, and I deploy and run them myself, on my own Kubernetes server.",
+    "hero.tagline": "Years in IT infrastructure operations taught me what happens to code after it ships. Today I write that code: Python backends, APIs and LLM-powered systems, designed to run reliably in production.",
     "hero.projects": "See projects",
     "hero.cv": "Download CV",
     "hero.contact": "Contact",
