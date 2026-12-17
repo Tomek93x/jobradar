@@ -60,9 +60,9 @@
 | src/jobradar/repositories/insights.py      |       25 |        0 |        2 |        0 |    100% |           |
 | src/jobradar/repositories/market.py        |       68 |        0 |        2 |        0 |    100% |           |
 | src/jobradar/repositories/matching.py      |       28 |        3 |        4 |        0 |     84% |     22-24 |
-| src/jobradar/repositories/offer\_browse.py |       79 |        1 |       16 |        1 |     98% |       113 |
+| src/jobradar/repositories/offer\_browse.py |       79 |        1 |       16 |        1 |     98% |       116 |
 | src/jobradar/repositories/offers.py        |       48 |        5 |       10 |        0 |     91% |45-48, 54, 75-76 |
-| src/jobradar/repositories/search.py        |       71 |        1 |       16 |        2 |     97% |80, 91-\>93 |
+| src/jobradar/repositories/search.py        |       71 |        1 |       16 |        2 |     97% |80, 93-\>95 |
 | src/jobradar/schemas/\_\_init\_\_.py       |        0 |        0 |        0 |        0 |    100% |           |
 | src/jobradar/schemas/assessment.py         |        7 |        0 |        0 |        0 |    100% |           |
 | src/jobradar/schemas/match.py              |        5 |        0 |        0 |        0 |    100% |           |
