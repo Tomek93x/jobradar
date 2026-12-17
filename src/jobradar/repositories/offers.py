@@ -11,8 +11,8 @@ from jobradar.models import Company, JobOffer, WorkMode
 
 
 def _filtered(
-    query: Select[Any], company_id: int | None, work_mode: WorkMode | None
-) -> Select[Any]:
+    query: Select[*tuple[Any, ...]], company_id: int | None, work_mode: WorkMode | None
+) -> Select[*tuple[Any, ...]]:
     if company_id is not None:
         query = query.where(JobOffer.company_id == company_id)
     if work_mode is not None:

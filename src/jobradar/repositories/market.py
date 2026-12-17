@@ -44,7 +44,7 @@ class MarketScope:
     real_only: bool
 
 
-def _scoped(query: Select[Any], scope: MarketScope) -> Select[Any]:
+def _scoped(query: Select[*tuple[Any, ...]], scope: MarketScope) -> Select[*tuple[Any, ...]]:
     query = query.where(JobOffer.created_at >= scope.since)
     if scope.real_only:
         query = query.where(JobOffer.source.not_in(PUBLIC_SOURCES))

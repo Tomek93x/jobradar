@@ -82,8 +82,10 @@ def any_terms_query(terms: Sequence[str]) -> ColumnElement[Any] | None:
 
 
 def _ranked(
-    candidates: Select[Any], order: ColumnElement[Any], where: ColumnElement[Any] | None
-) -> Select[Any]:
+    candidates: Select[*tuple[Any, ...]],
+    order: ColumnElement[Any],
+    where: ColumnElement[Any] | None,
+) -> Select[*tuple[Any, ...]]:
     query = candidates.with_only_columns(
         JobOffer.id.label("offer_id"),
         func.row_number().over(order_by=(order, JobOffer.id)).label("rank"),
@@ -95,7 +97,7 @@ def _ranked(
 
 async def hybrid_search(
     session: AsyncSession,
-    candidates: Select[Any],
+    candidates: Select[*tuple[Any, ...]],
     *,
     tsquery: ColumnElement[Any] | None,
     vector: Sequence[float] | None,

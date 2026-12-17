@@ -59,8 +59,11 @@ def _escape_like(value: str) -> str:
 
 
 def _filtered(
-    query: Select[Any], filters: OfferFilters, now: datetime, top_pln: ColumnElement[Any]
-) -> Select[Any]:
+    query: Select[*tuple[Any, ...]],
+    filters: OfferFilters,
+    now: datetime,
+    top_pln: ColumnElement[Any],
+) -> Select[*tuple[Any, ...]]:
     query = query.where(JobOffer.expired_at.is_(None))
     if filters.source == REAL_SOURCES:
         query = query.where(JobOffer.source.not_in(PUBLIC_SOURCES))
@@ -81,7 +84,7 @@ def _filtered(
     return query
 
 
-def _top_pln_and_base(filters: OfferFilters, now: datetime) -> tuple[Any, Select[Any]]:
+def _top_pln_and_base(filters: OfferFilters, now: datetime) -> tuple[Any, Select[*tuple[Any, ...]]]:
     rates = latest_rates_subquery()
     top_pln = pln_amount(
         func.coalesce(JobOffer.salary_max, JobOffer.salary_min),
