@@ -4,7 +4,6 @@ import re
 from collections.abc import AsyncIterator, Collection
 from datetime import timedelta
 from typing import Any, ClassVar
-from urllib.parse import urljoin
 
 from jobradar.config import Settings
 from jobradar.models import WorkMode
@@ -34,8 +33,6 @@ from jobradar.sources.normalize import (
 # (it only refreshes last_seen_at, saving a request for its detail page).
 Item = FetchedOffer | str
 
-_LOC = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
-
 
 async def _offer_page(
     http: PoliteClient, source: str, url: str, *, it_only: bool = False
@@ -51,20 +48,19 @@ async def _offer_page(
 # --- portals (local only) ---
 
 
-class NoFluffJobs(PortalSource):
-    """IT category listings, then offer pages with JSON-LD JobPosting."""
+class ListingPortal(PortalSource):
+    """Category listings (allowed by robots.txt), then offer pages with JSON-LD JobPosting."""
 
-    info = CATALOG["nofluffjobs"]
-    base = "https://nofluffjobs.com"
-    categories: ClassVar[tuple[str, ...]] = ("backend", "data", "devops", "fullstack", "frontend")
-    _job_link = re.compile(r'href="(/pl/job/[a-z0-9-]+)"')
+    listings: ClassVar[tuple[str, ...]]
+
+    def offer_urls(self, listing: str) -> list[str]:
+        raise NotImplementedError
 
     async def fetch(self, http: PoliteClient, known: Collection[str]) -> AsyncIterator[Item]:
         seen: set[str] = set()
-        for category in self.categories:
-            listing = await http.get_text(f"{self.base}/pl/{category}")
-            for path in self._job_link.findall(listing):
-                url = self.base + path
+        for listing_url in self.listings:
+            listing = await http.get_text(listing_url)
+            for url in self.offer_urls(listing):
                 if url in seen:
                     continue
                 seen.add(url)
@@ -76,47 +72,32 @@ class NoFluffJobs(PortalSource):
                     yield offer
 
 
-class SitemapPortal(PortalSource):
-    """Offer URLs from the portal's sitemap (published for crawlers), then JSON-LD pages."""
+class NoFluffJobs(ListingPortal):
+    info = CATALOG["nofluffjobs"]
+    base = "https://nofluffjobs.com"
+    categories: ClassVar[tuple[str, ...]] = ("backend", "data", "devops", "fullstack", "frontend")
+    listings = tuple(f"https://nofluffjobs.com/pl/{c}" for c in categories)
+    _job_link = re.compile(r'href="(/pl/job/[a-z0-9-]+)"')
 
-    sitemap: ClassVar[str]
-    offer_path: ClassVar[str]
-    it_only: ClassVar[bool] = False
-
-    async def fetch(self, http: PoliteClient, known: Collection[str]) -> AsyncIterator[Item]:
-        urls = await self._sitemap_urls(http, self.sitemap)
-        for url in urls:
-            if self.offer_path not in url:
-                continue
-            if url in known:
-                yield url
-                continue
-            offer = await _offer_page(http, self.info.name, url, it_only=self.it_only)
-            if offer is not None:
-                yield offer
-
-    async def _sitemap_urls(self, http: PoliteClient, url: str, depth: int = 0) -> list[str]:
-        text = await http.get_text(url)
-        locations = _LOC.findall(text)
-        if "<sitemapindex" in text and depth == 0:
-            urls: list[str] = []
-            for child in locations[:2]:  # the newest parts are enough for one run
-                urls.extend(await self._sitemap_urls(http, urljoin(url, child), depth + 1))
-            return urls
-        return locations
+    def offer_urls(self, listing: str) -> list[str]:
+        return [self.base + path for path in self._job_link.findall(listing)]
 
 
-class JustJoinIt(SitemapPortal):
+class JustJoinIt(ListingPortal):
+    """Category pages of justjoin.it; each embeds a schema.org ItemList with the offer URLs.
+
+    The list sits in the Next.js payload, where quotes are escaped, so only the URL itself is
+    matched. The sitemap is not used: since 2026-12-08 it redirects to public.justjoin.com,
+    whose robots.txt answers 403 (checked live; listings verified on 2026-12-17).
+    """
+
     info = CATALOG["justjoinit"]
-    sitemap = "https://justjoin.it/sitemaps/active-jobs.xml"
-    offer_path = "/job-offer/"
+    categories: ClassVar[tuple[str, ...]] = ("python", "data", "devops", "ai")
+    listings = tuple(f"https://justjoin.it/job-offers/all-locations/{c}" for c in categories)
+    _offer_url = re.compile(r"https://justjoin\.it/job-offer/[a-z0-9-]+")
 
-
-class RocketJobs(SitemapPortal):
-    info = CATALOG["rocketjobs"]
-    sitemap = "https://rocketjobs.pl/sitemaps/active-jobs.xml"
-    offer_path = "/oferta-pracy/"
-    it_only = True  # RocketJobs is mostly non-IT
+    def offer_urls(self, listing: str) -> list[str]:
+        return list(dict.fromkeys(self._offer_url.findall(listing)))  # unique, in list order
 
 
 # --- official APIs (allowed in production) ---

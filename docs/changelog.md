@@ -2,6 +2,15 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Just Join IT przez listy kategorii
+
+- **Just Join IT działa lokalnie:** adapter czyta listy kategorii (`python`, `data`, `devops`,
+  `ai`) zamiast sitemapu, którego host odpowiada 403; adresy ofert z `ItemList` w danych
+  Next.js, oferty z JSON-LD. Sprawdzone na żywo 2026-12-17: 18 nowych ofert, bez blokady.
+- **RocketJobs niepotrzebny:** jego kategoria IT przekierowuje na Just Join IT, więc źródło jest
+  oznaczone jako niedostępne z tym powodem.
+- **Nowy test:** klasy scraperów same odmawiają pracy w produkcji, także z pominięciem rejestru.
+
 ## Demo produkcyjne: prawdziwe oferty i teksty dla odwiedzających
 
 - **Przełącznik „Tylko prawdziwe”** w publicznym demo pojawia się dopiero, gdy jakaś prawdziwa

@@ -81,11 +81,16 @@ def jjit_site() -> Site:
     return Site(
         {
             "justjoin.it/robots.txt": fixture("robots/justjoinit.txt"),
-            "justjoin.it/sitemaps/active-jobs.xml": fixture("justjoinit/sitemap_index.xml"),
-            "justjoin.it/sitemaps/active-jobs/part0.xml": fixture("justjoinit/sitemap_part0.xml"),
+            "justjoin.it/job-offers/all-locations/python": fixture("justjoinit/listing.html"),
+            "justjoin.it/job-offers/all-locations/data": "<html></html>",
+            "justjoin.it/job-offers/all-locations/devops": "<html></html>",
+            "justjoin.it/job-offers/all-locations/ai": "<html></html>",
             "justjoin.it/job-offer/acme-python-developer-warszawa": fixture(
                 "justjoinit/offer.html"
             ),
+            "justjoin.it/job-offer/globex-data-engineer-krakow-data-1a2b3c4d": fixture(
+                "justjoinit/offer.html"
+            ).replace('"title": "Python Developer"', '"title": "Go Developer"'),  # JJIT only
         }
     )
 
@@ -203,13 +208,13 @@ async def test_same_offer_on_two_portals_is_one_record_with_two_links(
         db_session, "justjoinit", local, job_queue, client_factory=factory(jjit_site()), now=NOW
     )
 
-    assert (run.created, run.linked) == (0, 1)
+    assert (run.created, run.linked) == (1, 1)  # Go Developer is new, Python Developer linked
     offer = await offer_by_title(db_session, "Python Developer")
     links = (
         await db_session.execute(select(OfferLink.source).where(OfferLink.offer_id == offer.id))
     ).scalars()
     assert sorted(links) == ["justjoinit", "nofluffjobs"]
-    assert await count(db_session, JobOffer) == 3
+    assert await count(db_session, JobOffer) == 4
 
 
 def test_fingerprint_ignores_legal_forms_case_diacritics_and_city_language() -> None:
@@ -366,32 +371,26 @@ def test_worker_fetches_hourly_and_cli_has_fetch_command() -> None:
     assert (args.command, args.source, args.force) == ("fetch", "nofluffjobs", True)
 
 
-@pytest.mark.parametrize(
-    ("name", "host"), [("justjoinit", "justjoin.it"), ("rocketjobs", "rocketjobs.pl")]
-)
-async def test_sitemap_redirect_to_a_host_refusing_robots_txt_stops_the_portal(
-    db_session: AsyncSession, job_queue: FakeJobQueue, local: Settings, name: str, host: str
+async def test_justjoinit_listing_refused_stops_the_portal(
+    db_session: AsyncSession, job_queue: FakeJobQueue, local: Settings
 ) -> None:
-    """Live run 2026-12-08: both sitemaps redirect to public.justjoin.com, which answers 403
-    already for robots.txt. That is a block: stop after 3 requests, disabled until midnight."""
-    local.fetch_sources = name
-    target = "https://public.justjoin.com/sitemaps/active-jobs.xml"
+    """A 403 on the first category listing is a block: no offer page is requested and the
+    source rests until midnight (as on 2026-12-08, when the sitemap host refused robots.txt)."""
     site = Site(
         {
-            f"{host}/robots.txt": fixture(f"robots/{name}.txt"),
-            f"{host}/sitemaps/active-jobs.xml": httpx.Response(301, headers={"location": target}),
-            "public.justjoin.com/robots.txt": httpx.Response(403, text="Forbidden"),
+            "justjoin.it/robots.txt": fixture("robots/justjoinit.txt"),
+            "justjoin.it/job-offers/all-locations/python": httpx.Response(403, text="Forbidden"),
         }
     )
 
     run = await run_source(
-        db_session, name, local, job_queue, client_factory=factory(site), now=NOW
+        db_session, "justjoinit", local, job_queue, client_factory=factory(site), now=NOW
     )
 
-    assert run.status == "stopped" and run.requests == 3
-    assert "HTTP 403 z https://public.justjoin.com/robots.txt" in (run.stop_reason or "")
+    assert run.status == "stopped" and run.requests == 2
+    assert "HTTP 403" in (run.stop_reason or "")
     assert run.disabled_until == datetime(2026, 12, 8, 23, 0, tzinfo=UTC)
-    assert "public.justjoin.com/sitemaps/active-jobs.xml" not in site.paths  # never fetched
+    assert not any("/job-offer/" in p for p in site.paths)
 
 
 async def test_hourly_fetch_passes_over_sources_waiting_for_keys(

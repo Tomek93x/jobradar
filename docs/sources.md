@@ -12,8 +12,8 @@ cookies i bez logowania.
 | Źródło | robots.txt (strony ofert) | Próba | Stan adaptera |
 |---|---|---|---|
 | **No Fluff Jobs** | `/pl/job/*` i listy kategorii dozwolone; `/api/`, `/posting/` zabronione | 200, oferta zawiera JSON-LD `JobPosting` | **działa**: listy kategorii IT → strony ofert → JSON-LD |
-| **Just Join IT** | strony ofert dozwolone; `/api/` i całe `api.justjoin.it` zabronione | sitemap `active-jobs.xml` to indeks z `part0.xml`; stron ofert nie zweryfikowano | **blokada 403 przy pierwszym uruchomieniu (2026-12-08)**: sitemap przekierowuje na `public.justjoin.com`, które odpowiada 403 już na `robots.txt`; adapter zatrzymał się po 3 zapytaniach. Domyślnie wyłączony |
-| **RocketJobs** | jak Just Join IT (ta sama platforma) | jak wyżej; portal głównie z ofertami nie-IT | **blokada 403 przy pierwszym uruchomieniu (2026-12-08)**: sitemap przekierowuje na `public.justjoin.com`, które odpowiada 403 już na `robots.txt`; adapter zatrzymał się po 3 zapytaniach. Domyślnie wyłączony |
+| **Just Join IT** | listy `/job-offers/...` i strony ofert dozwolone; `/api/`, `/oferty-pracy/*,*` i całe `api.justjoin.it` zabronione | 2026-12-17: listy kategorii 200, oferta zawiera JSON-LD `JobPosting` | **działa** (od 2026-12-17): listy kategorii `python`, `data`, `devops`, `ai` → strony ofert → JSON-LD. Sitemap nie jest używany (patrz niżej) |
+| **RocketJobs** | jak Just Join IT (ta sama platforma) | 2026-12-17: kategoria IT przekierowuje na justjoin.it | **niepotrzebny**: oferty IT z RocketJobs to oferty Just Join IT; reszta portalu to oferty spoza IT |
 | **Pracuj.pl** | `Allow: /` (`Content-Signal: search=yes, ai-train=no`) | 403 i wyzwanie Cloudflare dla uczciwego klienta | **niedostępny**: dostęp wymagałby obejścia Cloudflare |
 | **theprotocol.it** | `Allow: /` (jak Pracuj.pl) | 403 i wyzwanie Cloudflare | **niedostępny**: jak wyżej |
 | **Bulldogjob** | `/companies/jobs/*` dozwolone | 403 i wyzwanie Cloudflare już na sitemapie | **niedostępny**: jak wyżej |
@@ -65,10 +65,21 @@ Zgodnie z zasadami 403 oznacza blokadę: adapter natychmiast się zatrzymał, ź
 do północy, a sitemap nie został pobrany. Nie pobrano żadnej strony oferty, więc parser stron
 ofert nadal jest niezweryfikowany na żywo.
 
-Możliwa poprawka to szukanie ofert na listach `justjoin.it/job-offers/...`, które robots.txt
-dopuszcza, zamiast w sitemapie. Wymaga to nowych zapytań do portalu, który właśnie odmówił
-dostępu, więc nie testowano jej tego samego dnia. Oba źródła są domyślnie wyłączone; włącz je
-w `JOBRADAR_FETCH_SOURCES` dopiero po takiej zmianie i jej ręcznej weryfikacji.
+**Przeróbka Just Join IT (2026-12-17, za zgodą właściciela).** Adapter czyta listy kategorii
+`justjoin.it/job-offers/all-locations/<kategoria>`, które robots.txt dopuszcza (robots.txt bez
+zmian od 2026-12-08). Każda lista zawiera w danych Next.js listę `ItemList` z adresami
+`https://justjoin.it/job-offer/<slug>`; adapter wyciąga tylko te adresy, więc nie zależy od
+znaczników strony. Weryfikacja na żywo, krok po kroku:
+1. robots.txt obu portali: 200, bez zmian;
+2. lista `python`: 200, 50 ofert; lista IT RocketJobs przekierowała na justjoin.it;
+3. jedna strona oferty: `JobPosting` bez pól skills i poziomu; poziom z tytułu, stawka godzinowa
+   przeliczona na miesięczną; technologie uzupełnia ekstrakcja umiejętności co godzinę;
+4. pełny przebieg `jobradar fetch --source justjoinit`: 20 zapytań (limit), 18 nowych ofert,
+   0 błędów, bez blokady.
+
+Na jednym przebiegu: robots.txt + 4 listy + do 15 nowych ofert; znane oferty są tylko
+potwierdzane, bez pobierania strony. Uwaga: część firm (np. EPAM) publikuje tę samą ofertę
+osobno dla kilku miast; to osobne adresy i osobne rekordy.
 
 **Regulaminy.** robots.txt nie zastępuje regulaminu serwisu, a regulaminów nie analizowano.
 Korzystasz z tych danych na własną odpowiedzialność, prywatnie i lokalnie.

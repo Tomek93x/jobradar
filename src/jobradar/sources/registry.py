@@ -3,20 +3,12 @@
 from dataclasses import dataclass
 
 from jobradar.config import Settings
-from jobradar.sources.adapters import (
-    Adzuna,
-    Arbeitnow,
-    JustJoinIt,
-    NoFluffJobs,
-    Remotive,
-    RocketJobs,
-)
+from jobradar.sources.adapters import Adzuna, Arbeitnow, JustJoinIt, NoFluffJobs, Remotive
 from jobradar.sources.base import BaseSource, ScrapingNotAllowedError, SourceUnavailableError
 from jobradar.sources.catalog import CATALOG, SourceInfo, SourceKind
 
 ADAPTERS: dict[str, type[BaseSource]] = {
-    adapter.info.name: adapter
-    for adapter in (NoFluffJobs, JustJoinIt, RocketJobs, Arbeitnow, Remotive, Adzuna)
+    adapter.info.name: adapter for adapter in (NoFluffJobs, JustJoinIt, Arbeitnow, Remotive, Adzuna)
 }
 
 

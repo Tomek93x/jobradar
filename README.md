@@ -340,8 +340,8 @@ Poza fikcyjnym seedem aplikacja umie pobierać prawdziwe oferty. Zasady i stan k
 opisuje [`docs/sources.md`](docs/sources.md).
 
 - **Scrapery portali:** działają wyłącznie lokalnie, do prywatnego użytku
-  (`JOBRADAR_ENVIRONMENT=local`). Obsługiwany jest No Fluff Jobs, a Just Join IT i RocketJobs
-  są eksperymentalne. Pracuj.pl, theprotocol.it i Bulldogjob są niedostępne, bo odpowiadają
+  (`JOBRADAR_ENVIRONMENT=local`). Obsługiwane są No Fluff Jobs i Just Join IT (listy
+  kategorii, potem JSON-LD ofert); kategoria IT RocketJobs przekierowuje na Just Join IT. Pracuj.pl, theprotocol.it i Bulldogjob są niedostępne, bo odpowiadają
   wyzwaniem Cloudflare.
 - **Oficjalne API:** Arbeitnow, Remotive i Adzuna (z kluczem) działają też w produkcji.
 - **Zasady ruchu:** uczciwy User-Agent z kontaktem, robots.txt czytany przy każdym

@@ -30,19 +30,14 @@ CATALOG: dict[str, SourceInfo] = {
     info.name: info
     for info in (
         SourceInfo("nofluffjobs", "No Fluff Jobs", SourceKind.PORTAL, "https://nofluffjobs.com"),
-        SourceInfo(
-            "justjoinit",
-            "Just Join IT",
-            SourceKind.PORTAL,
-            "https://justjoin.it",
-            experimental=True,
-        ),
+        SourceInfo("justjoinit", "Just Join IT", SourceKind.PORTAL, "https://justjoin.it"),
         SourceInfo(
             "rocketjobs",
             "RocketJobs",
             SourceKind.PORTAL,
             "https://rocketjobs.pl",
-            experimental=True,
+            "Kategoria IT RocketJobs przekierowuje na Just Join IT (ten sam właściciel), więc "
+            "te oferty pobiera adapter Just Join IT; reszta portalu to oferty spoza IT.",
         ),
         SourceInfo("pracuj", "Pracuj.pl", SourceKind.PORTAL, "https://www.pracuj.pl", CLOUDFLARE),
         SourceInfo(

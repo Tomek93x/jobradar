@@ -10,7 +10,7 @@ from pydantic import SecretStr
 
 from jobradar.config import Settings
 from jobradar.models import WorkMode
-from jobradar.sources.adapters import NoFluffJobs
+from jobradar.sources.adapters import JustJoinIt, NoFluffJobs
 from jobradar.sources.base import (
     BaseSource,
     FetchedOffer,
@@ -149,56 +149,73 @@ async def test_nofluffjobs_recorded_offer_with_a_single_hourly_rate() -> None:
     assert offer.published_at == datetime(2026, 12, 2, tzinfo=UTC)
 
 
-# --- sitemap portals (synthetic offer pages) ---
+# --- Just Join IT: category listings, then offer pages ---
 
 
-def sitemap_router(site: str, host: str, offers_by_path: dict[str, str]) -> Router:
-    routes = {
-        f"{host}/robots.txt": fixture(f"robots/{site}.txt"),
-        f"{host}/sitemaps/active-jobs.xml": fixture(f"{site}/sitemap_index.xml"),
-        f"{host}/sitemaps/active-jobs/part0.xml": fixture(f"{site}/sitemap_part0.xml"),
-    }
-    routes |= {f"{host}{path}": body for path, body in offers_by_path.items()}
-    return Router(routes)
-
-
-async def test_justjoinit_reads_sitemap_then_offers() -> None:
-    offer_page = fixture("justjoinit/offer.html")
-    router = sitemap_router(
-        "justjoinit",
-        "justjoin.it",
+def jjit_router(offer_page: str) -> Router:
+    listing = fixture("justjoinit/listing.html")
+    return Router(
         {
-            "/job-offer/acme-python-developer-warszawa": offer_page,
-            "/job-offer/globex-specjalista-ds-sprzedazy-poznan": offer_page,
-        },
+            "justjoin.it/robots.txt": fixture("robots/justjoinit.txt"),
+            "justjoin.it/job-offers/all-locations/python": listing,
+            "justjoin.it/job-offers/all-locations/data": listing,  # same offers again
+            "justjoin.it/job-offers/all-locations/devops": "<html></html>",
+            "justjoin.it/job-offers/all-locations/ai": "<html></html>",
+            "justjoin.it/job-offer/acme-python-developer-warszawa": offer_page,
+            "justjoin.it/job-offer/globex-data-engineer-krakow-data-1a2b3c4d": offer_page,
+        }
     )
+
+
+async def test_justjoinit_reads_category_listings_then_offers() -> None:
+    router = jjit_router(fixture("justjoinit/offer.html"))
 
     found = offers(await run(create_source("justjoinit", settings()), router))
 
     assert [o.url for o in found] == [
         "https://justjoin.it/job-offer/acme-python-developer-warszawa",
-        "https://justjoin.it/job-offer/globex-specjalista-ds-sprzedazy-poznan",
-    ]
+        "https://justjoin.it/job-offer/globex-data-engineer-krakow-data-1a2b3c4d",
+    ]  # each offer once, although it is listed twice in two categories
     offer = found[0]
     assert (offer.salary_min, offer.salary_max) == (120 * 168, 150 * 168)  # hourly -> monthly
     assert offer.seniority == "senior" and offer.work_mode is WorkMode.HYBRID
     assert offer.technologies == ["Python", "FastAPI", "PostgreSQL"]
-    assert not any(u.endswith("/about") for u in router.urls)  # not an offer URL
+    listings = [u for u in router.urls if "/job-offers/" in u]
+    assert [u.rsplit("/", 1)[1] for u in listings] == ["python", "data", "devops", "ai"]
+    assert not any("sitemaps" in u for u in router.urls)  # the sitemap host refuses robots.txt
 
 
-async def test_rocketjobs_keeps_only_it_offers() -> None:
-    router = sitemap_router(
-        "rocketjobs",
-        "rocketjobs.pl",
-        {
-            "/oferta-pracy/acme-python-developer-warszawa": fixture("rocketjobs/offer_it.html"),
-            "/oferta-pracy/globex-specjalista-ds-sprzedazy-poznan": fixture(
-                "rocketjobs/offer_sales.html"
-            ),
-        },
+async def test_justjoinit_recorded_offer_page() -> None:
+    """Live structure (2026-12-17): no skills or level fields; hourly rate in baseSalary."""
+    found = offers(
+        await run(create_source("justjoinit", settings()), jjit_router(
+            fixture("justjoinit/offer_recorded.html")
+        ))
+    )  # fmt: skip
+
+    offer = found[0]
+    assert (offer.title, offer.company, offer.location) == (
+        "Junior Python Engineer",
+        "Acme Labs",
+        "Warszawa",
     )
-    found = offers(await run(create_source("rocketjobs", settings()), router))
-    assert [o.title for o in found] == ["Python Developer"]
+    assert (offer.salary_min, offer.salary_max, offer.salary_currency) == (
+        60 * 168,
+        80 * 168,
+        "PLN",
+    )
+    assert offer.seniority == "junior" and offer.work_mode is WorkMode.HYBRID
+    assert offer.published_at == datetime(2026, 11, 27, 16, 56, 55, 367383, tzinfo=UTC)
+
+
+async def test_known_justjoinit_offers_are_only_confirmed() -> None:
+    router = jjit_router(fixture("justjoinit/offer.html"))
+    known = {"https://justjoin.it/job-offer/acme-python-developer-warszawa"}
+
+    items = await run(create_source("justjoinit", settings()), router, known)
+
+    assert items[0] == "https://justjoin.it/job-offer/acme-python-developer-warszawa"
+    assert not any(u.endswith("acme-python-developer-warszawa") for u in router.urls)
 
 
 # --- official APIs (synthetic, documented format) ---
@@ -331,10 +348,24 @@ async def test_adzuna_maps_yearly_salary_and_needs_keys() -> None:
 # --- registry ---
 
 
-@pytest.mark.parametrize("name", ["nofluffjobs", "justjoinit", "rocketjobs"])
+@pytest.mark.parametrize("name", ["nofluffjobs", "justjoinit"])
 def test_registry_blocks_scrapers_in_production(name: str) -> None:
     with pytest.raises(ScrapingNotAllowedError):
         create_source(name, settings(environment="production"))
+
+
+@pytest.mark.parametrize("adapter", [NoFluffJobs, JustJoinIt])
+def test_scraper_classes_refuse_production_even_without_the_registry(
+    adapter: type[BaseSource],
+) -> None:
+    with pytest.raises(ScrapingNotAllowedError):
+        adapter(settings(environment="production"))
+
+
+def test_rocketjobs_is_covered_by_justjoinit() -> None:
+    """Live check 2026-12-17: the IT category of rocketjobs.pl redirects to justjoin.it."""
+    with pytest.raises(SourceUnavailableError, match="Just Join IT"):
+        create_source("rocketjobs", settings())
 
 
 @pytest.mark.parametrize("name", ["pracuj", "theprotocol", "bulldogjob"])
