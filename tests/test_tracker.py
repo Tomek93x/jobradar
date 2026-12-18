@@ -51,19 +51,19 @@ def test_neighbour_columns() -> None:
 async def test_track_offer_is_idempotent_and_starts_the_history(db_session: AsyncSession) -> None:
     user_id, (offer, _) = await setup(db_session)
 
-    first, created = await track_offer(db_session, user_id, offer.id, NOW)
-    again, created_again = await track_offer(db_session, user_id, offer.id, NOW)
+    first, created = await track_offer(db_session, user_id, offer.id, NOW, private=True)
+    again, created_again = await track_offer(db_session, user_id, offer.id, NOW, private=True)
 
     assert created and not created_again and first.id == again.id
     assert first.status is S.SAVED and first.status_changed_at == NOW
     assert await events(db_session, first) == [("created", "saved")]
     with pytest.raises(TrackerError):
-        await track_offer(db_session, user_id, 999_999, NOW)
+        await track_offer(db_session, user_id, 999_999, NOW, private=True)
 
 
 async def test_status_changes_are_recorded(db_session: AsyncSession) -> None:
     user_id, (offer, _) = await setup(db_session)
-    application, _ = await track_offer(db_session, user_id, offer.id, NOW)
+    application, _ = await track_offer(db_session, user_id, offer.id, NOW, private=True)
 
     later = NOW + timedelta(days=2)
     await change_status(db_session, application, S.APPLIED, later)
@@ -75,7 +75,7 @@ async def test_status_changes_are_recorded(db_session: AsyncSession) -> None:
 
 async def test_notes_are_saved_with_a_history_entry_and_a_limit(db_session: AsyncSession) -> None:
     user_id, (offer, _) = await setup(db_session)
-    application, _ = await track_offer(db_session, user_id, offer.id, NOW)
+    application, _ = await track_offer(db_session, user_id, offer.id, NOW, private=True)
 
     await update_notes(db_session, application, "  Rozmowa z Anią\r\nw piątek  ", NOW)
     await update_notes(db_session, application, "Rozmowa z Anią\nw piątek", NOW)  # unchanged
@@ -90,7 +90,7 @@ async def test_follow_up_after_seven_days_waiting_for_the_employer(
     db_session: AsyncSession,
 ) -> None:
     user_id, offers = await setup(db_session, offers=4)
-    entries = [(await track_offer(db_session, user_id, o.id, NOW))[0] for o in offers]
+    entries = [(await track_offer(db_session, user_id, o.id, NOW, private=True))[0] for o in offers]
     applied, interview, saved, rejected = entries
     for entry, status in zip(entries, (S.APPLIED, S.INTERVIEW, S.SAVED, S.REJECTED), strict=True):
         await change_status(db_session, entry, status, NOW)
@@ -116,8 +116,8 @@ async def test_follow_up_after_seven_days_waiting_for_the_employer(
 
 async def test_board_groups_entries_by_column(db_session: AsyncSession) -> None:
     user_id, (first, second) = await setup(db_session)
-    a, _ = await track_offer(db_session, user_id, first.id, NOW)
-    await track_offer(db_session, user_id, second.id, NOW)
+    a, _ = await track_offer(db_session, user_id, first.id, NOW, private=True)
+    await track_offer(db_session, user_id, second.id, NOW, private=True)
     await change_status(db_session, a, S.INTERVIEW, NOW)
 
     columns = await board(db_session, user_id)
@@ -131,7 +131,7 @@ async def test_board_groups_entries_by_column(db_session: AsyncSession) -> None:
 
 async def test_deleting_a_user_deletes_the_tracker(db_session: AsyncSession) -> None:
     user_id, (offer, _) = await setup(db_session)
-    await track_offer(db_session, user_id, offer.id, NOW)
+    await track_offer(db_session, user_id, offer.id, NOW, private=True)
     await db_session.execute(delete(User).where(User.id == user_id))
     assert (await db_session.scalars(select(Application))).all() == []
     assert (await db_session.scalars(select(ApplicationEvent))).all() == []
@@ -202,7 +202,7 @@ async def test_follow_up_reminder_on_the_board(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     user_id, (offer, _) = await setup(db_session)
-    application, _ = await track_offer(db_session, user_id, offer.id, NOW)
+    application, _ = await track_offer(db_session, user_id, offer.id, NOW, private=True)
     await change_status(db_session, application, S.APPLIED, datetime.now(UTC) - timedelta(days=8))
     login_as(client, user_id)
 
@@ -219,7 +219,7 @@ async def test_other_users_entries_are_not_found(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     user_id, (offer, _) = await setup(db_session)
-    application, _ = await track_offer(db_session, user_id, offer.id, NOW)
+    application, _ = await track_offer(db_session, user_id, offer.id, NOW, private=True)
     intruder = await make_user_with_cv(db_session, email="intruder@example.com")
     login_as(client, intruder.user_id)
 

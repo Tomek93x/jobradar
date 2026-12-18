@@ -20,7 +20,15 @@ from jobradar.services.tracker import (
     track_offer,
     update_notes,
 )
-from jobradar.web.routes import OptionalUserDep, SessionDep, fragment, page_user, render
+from jobradar.visibility import sees_private_offers
+from jobradar.web.routes import (
+    OptionalUserDep,
+    SessionDep,
+    SettingsDep,
+    fragment,
+    page_user,
+    render,
+)
 
 router = APIRouter(include_in_schema=False)
 
@@ -72,11 +80,21 @@ async def tracker_page(request: Request, user: OptionalUserDep, session: Session
 
 @router.post("/app/tracker/offers/{offer_id}", name="track_offer")
 async def track(
-    request: Request, offer_id: int, user: OptionalUserDep, session: SessionDep
+    request: Request,
+    offer_id: int,
+    user: OptionalUserDep,
+    session: SessionDep,
+    settings: SettingsDep,
 ) -> Response:
     current = page_user(user)
     try:
-        application, _ = await track_offer(session, current.id, offer_id, datetime.now(UTC))
+        application, _ = await track_offer(
+            session,
+            current.id,
+            offer_id,
+            datetime.now(UTC),
+            private=sees_private_offers(current, settings),
+        )
     except TrackerError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     if _is_htmx(request):

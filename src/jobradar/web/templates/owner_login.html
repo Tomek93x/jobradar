@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Logowanie właściciela · JobRadar{% endblock %}
+{% block content %}
+<article>
+  <h1>Logowanie właściciela</h1>
+  <p>Konto właściciela widzi także oferty pobierane z portali (No Fluff Jobs, Just Join IT),
+    które nie są pokazywane w publicznym demo.</p>
+  {% if error %}<article class="notice-error" role="alert"><p>{{ error }}</p></article>{% endif %}
+  <form method="post" action="{{ url_for('owner_login_submit') }}">
+    <label for="token">Token administratora</label>
+    <input type="password" id="token" name="token" autocomplete="current-password" required>
+    <button type="submit">Zaloguj</button>
+  </form>
+</article>
+{% endblock %}

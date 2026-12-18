@@ -45,8 +45,8 @@ async def test_live_offers_are_found_behind_many_filtered_out_nearer_ones(
     for setting in ("enable_seqscan", "enable_sort"):
         await db_session.execute(text(f"SET LOCAL {setting} = off"))
 
-    found = await top_offers_for_cv(db_session, cv.id, 20, real_only=True)
+    found = await top_offers_for_cv(db_session, cv.id, 20, real_only=True, private=True)
 
     assert sorted(o.title for o, _ in found) == ["Live 0", "Live 1", "Live 2"]
-    everything = await top_offers_for_cv(db_session, cv.id, 50)
+    everything = await top_offers_for_cv(db_session, cv.id, 50, private=True)
     assert len(everything) == 43  # 40 demo + 3 live; expired never shown

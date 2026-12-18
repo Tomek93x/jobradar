@@ -137,7 +137,7 @@ async def _eval(assess: bool, output: Path | None) -> None:
                     try:
                         await assess_top_matches(
                             session, scorer, cv, limit=LLM_RERANK, subject=EVAL_QUOTA,
-                            max_concurrency=settings.llm_max_concurrency,
+                            max_concurrency=settings.llm_max_concurrency, private=True,
                         )  # fmt: skip
                     except (LLMError, QuotaExceededError) as exc:
                         await session.rollback()

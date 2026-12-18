@@ -2,6 +2,7 @@
 
 import asyncio
 import enum
+import logging
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 from urllib.parse import urlencode
@@ -27,8 +28,10 @@ from jobradar.auth import (
     first_demo_user,
     get_optional_user,
     get_owned_cv,
+    is_admin_token,
     log_in,
     log_out,
+    owner_account,
 )
 from jobradar.config import Settings, get_settings
 from jobradar.cv_input import (
@@ -75,9 +78,12 @@ from jobradar.services.interview import current_prep
 from jobradar.services.query_embedding import QueryEmbedder, get_query_embedder
 from jobradar.services.tracker import tracked_statuses
 from jobradar.sources.registry import statuses
+from jobradar.visibility import PRIVATE_SOURCES, sees_private_offers
 from jobradar.web.templating import templates
 
 MATCH_LIST_SIZE = 20
+
+logger = logging.getLogger(__name__)
 
 
 class OfferScope(enum.StrEnum):
@@ -91,7 +97,7 @@ def default_offer_scope(settings: Settings) -> OfferScope:
 
 
 async def scope_context(
-    session: AsyncSession, settings: Settings, scope: OfferScope
+    session: AsyncSession, settings: Settings, scope: OfferScope, user: User
 ) -> dict[str, Any]:
     """Template flags for the "only real / all" toggle and for owner-only hints.
 
@@ -100,7 +106,11 @@ async def scope_context(
     actually be matched (has an embedding); locally, or when it is already selected, always.
     """
     local = settings.environment == "local"
-    real_toggle = local or scope is OfferScope.REAL or await has_matchable_real_offers(session)
+    real_toggle = (
+        local
+        or scope is OfferScope.REAL
+        or await has_matchable_real_offers(session, private=sees_private_offers(user, settings))
+    )
     return {"local": local, "real_toggle": real_toggle}
 
 
@@ -150,6 +160,34 @@ async def demo_login(request: Request, session: SessionDep) -> RedirectResponse:
             detail="Demo account not set up (run jobradar seed)",
         )
     log_in(request, demo)
+    return RedirectResponse(request.url_for("dashboard"), status.HTTP_303_SEE_OTHER)
+
+
+@router.get("/owner/login", name="owner_login", response_class=HTMLResponse)
+async def owner_login_form(
+    request: Request, user: OptionalUserDep, settings: SettingsDep
+) -> HTMLResponse:
+    """The owner's login (admin token): unlocks the offers scraped from job portals."""
+    if settings.admin_api_token is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    return render(request, "owner_login.html", user, error=None)
+
+
+@router.post("/owner/login", name="owner_login_submit", response_model=None)
+async def owner_login(
+    request: Request,
+    session: SessionDep,
+    settings: SettingsDep,
+    token: Annotated[str, Form(max_length=500)] = "",
+) -> Response:
+    if settings.admin_api_token is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    if not is_admin_token(token, settings):
+        logger.warning("Failed owner login from %s", client_ip(request))
+        response = render(request, "owner_login.html", None, error="Nieprawidłowy token.")
+        response.status_code = status.HTTP_403_FORBIDDEN
+        return response
+    log_in(request, await owner_account(session))
     return RedirectResponse(request.url_for("dashboard"), status.HTTP_303_SEE_OTHER)
 
 
@@ -211,11 +249,15 @@ async def cv_matches(
         await queue.enqueue(EMBED_CVS, [cv.id])
         return render(
             request, "cv.html", current, cv=cv, matches=None, scope=scope,
-            **await scope_context(session, settings, scope),
+            **await scope_context(session, settings, scope, current),
         )  # fmt: skip
 
     rows = await top_offers_for_cv(
-        session, cv.id, MATCH_LIST_SIZE, real_only=scope is OfferScope.REAL
+        session,
+        cv.id,
+        MATCH_LIST_SIZE,
+        real_only=scope is OfferScope.REAL,
+        private=sees_private_offers(current, settings),
     )
     assessments = await current_assessments(session, scorer.model, cv, [o for o, _ in rows])
     matches = [
@@ -230,7 +272,7 @@ async def cv_matches(
     rates = await latest_rates(session)
     return render(
         request, "cv.html", current, cv=cv, matches=matches, scope=scope, rates=rates,
-        **await scope_context(session, settings, scope),
+        **await scope_context(session, settings, scope, current),
     )  # fmt: skip
 
 
@@ -246,10 +288,7 @@ async def offer_detail(
     interviewer: Annotated[QuestionGenerator, Depends(get_question_generator)],
 ) -> HTMLResponse:
     current = page_user(user)
-    cv = await get_owned_cv(session, current, cv_id)
-    offer = await offers_repo.get_offer(session, offer_id)
-    if offer is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Offer not found")
+    cv, offer = await load_pair(session, current, cv_id, offer_id, settings)
     similarity = await similarity_for_offer(session, cv.id, offer.id)
     assessment = (await current_assessments(session, scorer.model, cv, [offer])).get(offer.id)
     links = (
@@ -284,11 +323,14 @@ def fragment(request: Request, name: str, **context: Any) -> HTMLResponse:
     return templates.TemplateResponse(request, name, context)
 
 
-async def _load_pair(
-    session: AsyncSession, user: User, cv_id: int, offer_id: int
+async def load_pair(
+    session: AsyncSession, user: User, cv_id: int, offer_id: int, settings: Settings
 ) -> tuple[CV, JobOffer]:
+    """The user's CV and an offer they may see (404 for an offer private to the owner)."""
     cv = await get_owned_cv(session, user, cv_id)
-    offer = await offers_repo.get_offer(session, offer_id)
+    offer = await offers_repo.get_offer(
+        session, offer_id, private=sees_private_offers(user, settings)
+    )
     if offer is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Offer not found")
     return cv, offer
@@ -310,7 +352,7 @@ async def start_assessment(
     queue: QueueDep,
 ) -> HTMLResponse:
     current = page_user(user)
-    cv, offer = await _load_pair(session, current, cv_id, offer_id)
+    cv, offer = await load_pair(session, current, cv_id, offer_id, settings)
     ids = {"cv_id": cv.id, "offer_id": offer.id}
 
     input_hash = input_hash_for(scorer.model, cv, offer)
@@ -351,12 +393,13 @@ async def poll_assessment(
     job: str,
     user: OptionalUserDep,
     session: SessionDep,
+    settings: SettingsDep,
     scorer: ScorerDep,
     queue: QueueDep,
     poll: int = 1,
 ) -> HTMLResponse:
     current = page_user(user)
-    cv, offer = await _load_pair(session, current, cv_id, offer_id)
+    cv, offer = await load_pair(session, current, cv_id, offer_id, settings)
     ids = {"cv_id": cv.id, "offer_id": offer.id}
 
     done = (await current_assessments(session, scorer.model, cv, [offer])).get(offer.id)
@@ -478,19 +521,30 @@ async def upload_cv(
 async def sources_panel(
     request: Request, user: OptionalUserDep, session: SessionDep, settings: SettingsDep
 ) -> HTMLResponse:
-    """Status of every job source, offer counts and the history of fetch runs."""
+    """Status of every job source, offer counts and the history of fetch runs.
+
+    Sources scraped from portals are private to the owner: anyone else sees them marked
+    "prywatne", without counts, and without their runs in the history.
+    """
     current = page_user(user)
+    private = sees_private_offers(current, settings)
     now = datetime.now(UTC)
     totals = await source_totals(session, now)
+    hidden = frozenset() if private else PRIVATE_SOURCES
     return render(
         request,
         "sources.html",
         current,
         environment=settings.environment,
         local=settings.environment == "local",
-        sources=[(status, totals.get(status.info.name)) for status in statuses(settings)],
-        runs=await recent_runs(session),
-        duplicates=await duplicate_offers(session),
+        private=private,
+        private_sources=hidden,
+        sources=[
+            (status, None if status.info.name in hidden else totals.get(status.info.name))
+            for status in statuses(settings)
+        ],
+        runs=[run for run in await recent_runs(session) if run.source not in hidden],
+        duplicates=await duplicate_offers(session) if private else None,
     )
 
 
@@ -532,6 +586,7 @@ async def all_offers(
     one, as sent by the form's "wszystkie" option, means every source.
     """
     current = page_user(user)
+    private = sees_private_offers(current, settings)
     if source is None:
         source = REAL_SOURCES if default_offer_scope(settings) is OfferScope.REAL else ""
     salary = _blank_to_none(salary_from)
@@ -556,6 +611,7 @@ async def all_offers(
             vector=await embedder.embed(q),
             limit=OFFERS_PAGE_SIZE,
             offset=(page - 1) * OFFERS_PAGE_SIZE,
+            private=private,
         )
         offers = [offer for offer, _ in found]
         hits = {offer.id: hit for offer, hit in found}
@@ -567,6 +623,7 @@ async def all_offers(
             limit=OFFERS_PAGE_SIZE,
             offset=(page - 1) * OFFERS_PAGE_SIZE,
             sort=order,
+            private=private,
         )
     pages = max(1, -(-total // OFFERS_PAGE_SIZE))
     query = {k: v for k, v in request.query_params.items() if k != "page"}
@@ -584,12 +641,15 @@ async def all_offers(
                   "salary_from": salary or "", "added": added or "", "sort": order.value,
                   "q": q},
         hits=hits,
-        options=await filter_options(session),
+        options=await filter_options(session, private=private),
         added_choices=ADDED_WITHIN,
         page_url=lambda n: f"{request.url_for('all_offers')}?{urlencode({**query, 'page': n})}",
         real_sources=REAL_SOURCES,
         **await scope_context(
-            session, settings, OfferScope.REAL if source == REAL_SOURCES else OfferScope.ALL
+            session,
+            settings,
+            OfferScope.REAL if source == REAL_SOURCES else OfferScope.ALL,
+            current,
         ),
         rates=await latest_rates(session),
         tracked=await tracked_statuses(session, current.id, [o.id for o in offers]),

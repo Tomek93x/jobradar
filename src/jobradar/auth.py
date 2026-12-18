@@ -1,4 +1,4 @@
-"""Session-based login (demo and guest accounts, no passwords) and authorization."""
+"""Session-based login (demo, guest and owner accounts, no passwords) and authorization."""
 
 import secrets
 from datetime import UTC, datetime
@@ -14,6 +14,7 @@ from jobradar.db.session import get_session
 from jobradar.models import CV, User
 
 SESSION_USER_KEY = "user_id"
+OWNER_EMAIL = "owner@jobradar.invalid"
 
 
 def log_in(request: Request, user: User) -> None:
@@ -28,6 +29,24 @@ def log_out(request: Request) -> None:
 async def first_demo_user(session: AsyncSession) -> User | None:
     query = select(User).where(User.is_demo.is_(True)).order_by(User.id).limit(1)
     return (await session.execute(query)).scalar_one_or_none()
+
+
+async def owner_account(session: AsyncSession) -> User:
+    """The owner's account, created on the first owner login. Commits when created."""
+    owner = await session.scalar(select(User).where(User.is_owner.is_(True)).limit(1))
+    if owner is None:
+        owner = User(email=OWNER_EMAIL, full_name="Właściciel", is_owner=True)
+        session.add(owner)
+        await session.commit()
+    return owner
+
+
+def is_admin_token(token: str, settings: Settings) -> bool:
+    """Constant-time check against JOBRADAR_ADMIN_API_TOKEN; False if no token is set."""
+    expected = settings.admin_api_token
+    return expected is not None and secrets.compare_digest(
+        token.encode(), expected.get_secret_value().encode()
+    )
 
 
 async def get_optional_user(
@@ -74,10 +93,7 @@ async def require_admin(
             detail="Admin token required",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    expected = settings.admin_api_token
-    if expected is None or not secrets.compare_digest(
-        credentials.credentials.encode(), expected.get_secret_value().encode()
-    ):
+    if not is_admin_token(credentials.credentials, settings):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Invalid admin token")
 
 

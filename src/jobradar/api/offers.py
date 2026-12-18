@@ -3,10 +3,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from jobradar.auth import require_admin
+from jobradar.auth import get_optional_user, require_admin
+from jobradar.config import Settings, get_settings
 from jobradar.db.session import get_session
 from jobradar.embeddings.indexing import OFFER_TEXT_FIELDS
-from jobradar.models import JobOffer, WorkMode
+from jobradar.models import JobOffer, User, WorkMode
 from jobradar.queue import EMBED_OFFERS, JobQueue, get_job_queue
 from jobradar.repositories import offers as repo
 from jobradar.schemas.offer import (
@@ -16,6 +17,7 @@ from jobradar.schemas.offer import (
     OfferUpdate,
     check_salary_range,
 )
+from jobradar.visibility import sees_private_offers
 
 router = APIRouter(prefix="/offers", tags=["offers"])
 
@@ -25,8 +27,19 @@ QueueDep = Annotated[JobQueue, Depends(get_job_queue)]
 ADMIN_ONLY = [Depends(require_admin)]
 
 
-async def _get_or_404(session: AsyncSession, offer_id: int) -> JobOffer:
-    offer = await repo.get_offer(session, offer_id)
+async def private_offers(
+    user: Annotated[User | None, Depends(get_optional_user)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> bool:
+    """Offers scraped from portals are listed only for the owner's session."""
+    return sees_private_offers(user, settings)
+
+
+PrivateDep = Annotated[bool, Depends(private_offers)]
+
+
+async def _get_or_404(session: AsyncSession, offer_id: int, *, private: bool) -> JobOffer:
+    offer = await repo.get_offer(session, offer_id, private=private)
     if offer is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Offer not found")
     return offer
@@ -50,9 +63,16 @@ async def list_offers(
     offset: Annotated[int, Query(ge=0)] = 0,
     company_id: int | None = None,
     work_mode: WorkMode | None = None,
+    *,
+    private: PrivateDep,
 ) -> OfferPage:
     items, total = await repo.list_offers(
-        session, limit=limit, offset=offset, company_id=company_id, work_mode=work_mode
+        session,
+        limit=limit,
+        offset=offset,
+        company_id=company_id,
+        work_mode=work_mode,
+        private=private,
     )
     return OfferPage(
         items=[OfferRead.model_validate(o) for o in items], total=total, limit=limit, offset=offset
@@ -60,8 +80,8 @@ async def list_offers(
 
 
 @router.get("/{offer_id}", response_model=OfferRead)
-async def get_offer(offer_id: int, session: SessionDep) -> JobOffer:
-    return await _get_or_404(session, offer_id)
+async def get_offer(offer_id: int, session: SessionDep, private: PrivateDep) -> JobOffer:
+    return await _get_or_404(session, offer_id, private=private)
 
 
 @router.post(
@@ -85,7 +105,7 @@ async def create_offer(payload: OfferCreate, session: SessionDep, queue: QueueDe
 async def update_offer(
     offer_id: int, payload: OfferUpdate, session: SessionDep, queue: QueueDep
 ) -> JobOffer:
-    offer = await _get_or_404(session, offer_id)
+    offer = await _get_or_404(session, offer_id, private=True)  # admin token
     changes = payload.model_dump(mode="json", exclude_unset=True)
     if "published_at" in changes:
         changes["published_at"] = payload.published_at
@@ -113,6 +133,6 @@ async def update_offer(
 
 @router.delete("/{offer_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=ADMIN_ONLY)
 async def delete_offer(offer_id: int, session: SessionDep) -> Response:
-    offer = await _get_or_404(session, offer_id)
+    offer = await _get_or_404(session, offer_id, private=True)  # admin token
     await repo.delete_offer(session, offer)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

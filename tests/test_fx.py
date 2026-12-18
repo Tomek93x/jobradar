@@ -175,16 +175,20 @@ async def salary_catalogue(session: AsyncSession) -> None:
 
 async def test_salary_filter_compares_in_pln(db_session: AsyncSession) -> None:
     await salary_catalogue(db_session)
-    found, _ = await browse_offers(db_session, OfferFilters(salary_from=25000), NOW, limit=10)
+    found, _ = await browse_offers(
+        db_session, OfferFilters(salary_from=25000), NOW, limit=10, private=True
+    )
     assert sorted(o.title for o in found) == ["Euro", "Zloty"]  # 6 000 EUR passes, 10 000 USD not
-    found, _ = await browse_offers(db_session, OfferFilters(salary_from=26700), NOW, limit=10)
+    found, _ = await browse_offers(
+        db_session, OfferFilters(salary_from=26700), NOW, limit=10, private=True
+    )
     assert found == []  # converted with the newest rate (4.4382), not the old 9.0
 
 
 async def test_sort_by_salary_in_pln(db_session: AsyncSession) -> None:
     await salary_catalogue(db_session)
     found, total = await browse_offers(
-        db_session, OfferFilters(), NOW, limit=10, sort=OfferSort.SALARY
+        db_session, OfferFilters(), NOW, limit=10, sort=OfferSort.SALARY, private=True
     )
     # unknown amounts (no salary, no rate) last, newest first among them
     assert [o.title for o in found] == ["Euro", "Zloty", "No currency", "Unpaid", "Dollars"]

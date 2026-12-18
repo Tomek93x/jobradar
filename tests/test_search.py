@@ -138,7 +138,13 @@ async def test_search_respects_the_filters_and_pages(db_session: AsyncSession) -
     await db_session.flush()
 
     page, total = await search_offers(
-        db_session, OfferFilters(source="real"), NOW, text="python", vector=None, limit=2
+        db_session,
+        OfferFilters(source="real"),
+        NOW,
+        text="python",
+        vector=None,
+        limit=2,
+        private=True,
     )
 
     assert total == 3 and len(page) == 2  # no expired, no demo offer

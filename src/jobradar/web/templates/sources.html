@@ -3,12 +3,13 @@
 {% block content %}
 <div class="page-head">
   <h1>Źródła ofert</h1>
-  <small class="muted">{% if local %}środowisko: <code>{{ environment }}</code> · {% endif %}oferty na kilku portalach: {{ duplicates }}</small>
+  <small class="muted">{% if local %}środowisko: <code>{{ environment }}</code>{% if duplicates is not none %} · {% endif %}{% endif %}{% if duplicates is not none %}oferty na kilku portalach: {{ duplicates }}{% endif %}</small>
 </div>
 
-<p class="muted"><small>Scrapery portali działają tylko lokalnie{% if local %} (<code>JOBRADAR_ENVIRONMENT=local</code>){% else %}, u autora projektu; publiczne demo korzysta tylko z oficjalnych API{% endif %},
-  z poszanowaniem robots.txt, bez cookies i bez obchodzenia zabezpieczeń. Po blokadzie (403, 429,
-  CAPTCHA) źródło jest wyłączane do północy. Pełne opisy pobranych ofert służą tylko do embeddingów.</small></p>
+<p class="muted"><small>Scrapery portali pobierają oferty co kilka godzin, z poszanowaniem robots.txt,
+  bez cookies i bez obchodzenia zabezpieczeń. Po blokadzie (403, 429, CAPTCHA) źródło jest wyłączane
+  do północy. Oferty z portali są prywatne: widzi je tylko właściciel projektu{% if not private %}, a publiczne
+  demo pokazuje oferty z oficjalnych API{% endif %}. Pełne opisy pobranych ofert służą tylko do embeddingów.</small></p>
 
 <div class="overflow-auto">
 <table class="striped sources-table">
@@ -24,11 +25,16 @@
   <tbody>
     {% for status, totals in sources %}
       {% set info = status.info %}
+      {# Working portals: private to the owner; the unavailable ones keep showing why. #}
+      {% set private_row = info.name in private_sources and not info.unavailable_reason %}
       <tr>
         <th scope="row"><a href="{{ info.homepage }}" target="_blank" rel="noopener nofollow">{{ info.label }}</a>
           <br><small class="muted">{{ "portal" if info.kind.value == "portal" else "API" }}{% if info.experimental %} · eksperymentalne{% endif %}</small></th>
         <td>
-          {% if totals and totals.disabled_until %}
+          {% if private_row %}
+            <span class="badge">prywatne</span>
+            <br><small class="muted">oferty widoczne tylko dla właściciela</small>
+          {% elif totals and totals.disabled_until %}
             <span class="badge badge-stopped">wyłączone do {{ totals.disabled_until.strftime("%d.%m %H:%M") }} UTC</span>
           {% elif status.available and status.enabled %}
             <span class="badge badge-ok">aktywne</span>
@@ -36,17 +42,17 @@
             <span class="badge">wyłączone{% if local %} w .env{% endif %}</span>
           {% else %}
             <span class="badge badge-off">niedostępne</span>
-            <br><small class="muted">{% if local %}{{ status.reason }}{% elif info.unavailable_reason %}{{ info.unavailable_reason }}{% elif info.kind.value == "portal" %}scraper działa tylko lokalnie, u autora projektu{% else %}wkrótce{% endif %}</small>
+            <br><small class="muted">{% if local or private %}{{ status.reason }}{% elif info.unavailable_reason %}{{ info.unavailable_reason }}{% else %}wkrótce{% endif %}</small>
           {% endif %}
         </td>
-        <td>{{ totals.active_offers if totals else 0 }} / {{ totals.expired_offers if totals else 0 }}</td>
+        <td>{% if private_row %}–{% else %}{{ totals.active_offers if totals else 0 }} / {{ totals.expired_offers if totals else 0 }}{% endif %}</td>
         <td>{% if totals %}{{ totals.created }} / {{ totals.updated }} / {{ totals.linked }} / {{ totals.errors }}{% else %}–{% endif %}</td>
         <td>
           {% if totals and totals.last_run and (local or totals.last_run.status != "skipped") %}
             {% set run = totals.last_run %}
             {{ run.started_at.strftime("%d.%m %H:%M") }} · <span class="run-{{ run.status }}">{{ run_status_label(run.status) }}</span>
             {% if run.stop_reason %}<br><small class="muted">{{ run.stop_reason }}</small>{% endif %}
-          {% elif status.available %}<span class="muted">jeszcze nie</span>
+          {% elif status.available and not private_row %}<span class="muted">jeszcze nie</span>
           {% else %}<span class="muted">–</span>{% endif %}
         </td>
       </tr>

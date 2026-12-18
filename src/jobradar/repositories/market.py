@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jobradar.models import PUBLIC_SOURCES, JobOffer
 from jobradar.services.fx import latest_rates_subquery, pln_amount
+from jobradar.visibility import visible_offers
 
 MIN_GROUP_SIZE = 3  # quartiles of fewer offers say nothing
 
@@ -42,10 +43,11 @@ class WeekStats:
 class MarketScope:
     since: datetime
     real_only: bool
+    private: bool  # include offers scraped from portals (the owner only)
 
 
 def _scoped(query: Select[*tuple[Any, ...]], scope: MarketScope) -> Select[*tuple[Any, ...]]:
-    query = query.where(JobOffer.created_at >= scope.since)
+    query = query.where(JobOffer.created_at >= scope.since, visible_offers(scope.private))
     if scope.real_only:
         query = query.where(JobOffer.source.not_in(PUBLIC_SOURCES))
     return query
@@ -212,5 +214,5 @@ async def market_summary(session: AsyncSession, scope: MarketScope) -> MarketSum
     return MarketSummary(row[0], row[1], round(row[2]) if row[2] is not None else None)
 
 
-def scope_for(now: datetime, days: int, real_only: bool) -> MarketScope:
-    return MarketScope(since=now - timedelta(days=days), real_only=real_only)
+def scope_for(now: datetime, days: int, real_only: bool, *, private: bool) -> MarketScope:
+    return MarketScope(since=now - timedelta(days=days), real_only=real_only, private=private)

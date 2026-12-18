@@ -24,6 +24,7 @@ from jobradar.config import Settings
 from jobradar.matching_scale import match_percent
 from jobradar.models import CV, Application, DailyReport, JobOffer, User
 from jobradar.services.tracker import follow_up_since, follow_ups_due
+from jobradar.visibility import sees_private_offers, visible_offers
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +64,13 @@ def threshold_for(user: User, settings: Settings) -> int:
 
 
 async def new_matching_offers(
-    session: AsyncSession, user_id: int, since: datetime, threshold: int, settings: Settings
+    session: AsyncSession,
+    user_id: int,
+    since: datetime,
+    threshold: int,
+    settings: Settings,
+    *,
+    private: bool,
 ) -> list[ReportOffer]:
     """Active offers added after `since` that match any of the user's CVs at >= threshold%.
 
@@ -83,6 +90,7 @@ async def new_matching_offers(
             JobOffer.expired_at.is_(None),
             JobOffer.created_at > since,
             similarity >= floor,
+            visible_offers(private),
         )
         .order_by(similarity.desc(), JobOffer.id)
     )
@@ -111,7 +119,14 @@ async def build_report(
         report_date=now.astimezone(WARSAW).date(),
         threshold=threshold,
         since=since,
-        offers=await new_matching_offers(session, user.id, since, threshold, settings),
+        offers=await new_matching_offers(
+            session,
+            user.id,
+            since,
+            threshold,
+            settings,
+            private=sees_private_offers(user, settings),
+        ),
         reminders=await follow_ups_due(session, now, user_id=user.id),
     )
 

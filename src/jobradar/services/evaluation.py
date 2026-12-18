@@ -150,7 +150,8 @@ async def rankings(
     session: AsyncSession, cv: CV, llm_model: str
 ) -> tuple[dict[Method, list[int]], int]:
     """Offer ids ranked by each method (DEPTH deep) and the number of LLM-scored offers."""
-    by_embedding = [o.id for o, _ in await top_offers_for_cv(session, cv.id, DEPTH)]
+    # The owner's offline tool: every offer, the portal ones included.
+    by_embedding = [o.id for o, _ in await top_offers_for_cv(session, cv.id, DEPTH, private=True)]
     active = select(JobOffer).where(JobOffer.expired_at.is_(None))
     vector = [float(x) for x in cv.embedding] if cv.embedding is not None else None
     hybrid = await hybrid_search(

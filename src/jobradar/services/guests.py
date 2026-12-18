@@ -36,8 +36,8 @@ async def save_guest_cv(
     """Store an uploaded CV for a guest and return it (its embedding is still to be computed).
 
     A visitor who already is a guest gets their CV replaced; anyone else (anonymous or demo)
-    gets a new guest account. Each upload counts against the per-IP upload limit
-    (raises QuotaExceededError). Commits.
+    gets a new guest account. The owner keeps one permanent CV (replaced, never expiring).
+    Each upload counts against the per-IP upload limit (raises QuotaExceededError). Commits.
     """
     await reserve_quota(
         session, upload_quota_subject(client_ip, settings), settings.gemini_embedding_model, 1
@@ -45,7 +45,7 @@ async def save_guest_cv(
     expires_at = datetime.now(UTC) + timedelta(hours=settings.guest_cv_ttl_hours)
     title = cv_title(text)
 
-    if current is not None and current.is_guest:
+    if current is not None and (current.is_guest or current.is_owner):
         existing = await session.scalar(
             select(CV).where(CV.user_id == current.id).order_by(CV.id).limit(1)
         )
@@ -53,9 +53,15 @@ async def save_guest_cv(
             # Assessments of the old text describe the old CV: drop them with it.
             await session.execute(delete(MatchResult).where(MatchResult.cv_id == existing.id))
             existing.title, existing.content, existing.embedding = title, text, None
-            current.expires_at = expires_at
+            if current.is_guest:
+                current.expires_at = expires_at
             await session.commit()
             return existing
+        if current.is_owner:
+            cv = CV(user_id=current.id, title=title, content=text)
+            session.add(cv)
+            await session.commit()
+            return cv
 
     user = User(
         email=f"{secrets.token_hex(12)}@{GUEST_EMAIL_DOMAIN}",

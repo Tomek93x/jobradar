@@ -90,7 +90,7 @@ async def test_new_offers_above_threshold_within_the_window(
     await catalogue(db_session)
 
     found = await new_matching_offers(
-        db_session, cv.user_id, NOW - timedelta(hours=24), 70, settings
+        db_session, cv.user_id, NOW - timedelta(hours=24), 70, settings, private=True
     )
 
     assert [(o.offer.title, o.percent) for o in found] == [("Great <fit>", 92), ("Good fit", 75)]
@@ -106,7 +106,9 @@ async def test_each_offer_once_with_its_best_cv(
     second = CV(user_id=cv.user_id, title="Data CV", content="SQL", embedding=unrelated)
     db_session.add(second)
     await offer(db_session, "Both", 0.9)  # 90% for Backend CV, 0% for Data CV
-    found = await new_matching_offers(db_session, cv.user_id, NOW - timedelta(days=1), 0, settings)
+    found = await new_matching_offers(
+        db_session, cv.user_id, NOW - timedelta(days=1), 0, settings, private=True
+    )
     assert [(o.offer.title, o.cv_title) for o in found] == [("Both", "Backend CV")]
 
 
@@ -119,7 +121,9 @@ async def test_report_with_reminders_and_user_threshold(
     assert user is not None
     user.report_min_match = 90
     applied = await offer(db_session, "Applied long ago", 0.1, age=timedelta(days=20))
-    entry, _ = await track_offer(db_session, user.id, applied.id, NOW - timedelta(days=10))
+    entry, _ = await track_offer(
+        db_session, user.id, applied.id, NOW - timedelta(days=10), private=True
+    )
     await change_status(db_session, entry, ApplicationStatus.APPLIED, NOW - timedelta(days=9))
 
     content = await build_report(db_session, user, settings, NOW)

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
 
 from jobradar.models import Application, ApplicationEvent, ApplicationStatus, JobOffer
+from jobradar.visibility import is_visible
 
 # No status change (and no follow-up) for this long -> remind to follow up.
 FOLLOW_UP_AFTER = timedelta(days=7)
@@ -51,10 +52,11 @@ def needs_follow_up(application: Application, now: datetime) -> bool:
 
 
 async def track_offer(
-    session: AsyncSession, user_id: int, offer_id: int, now: datetime
+    session: AsyncSession, user_id: int, offer_id: int, now: datetime, *, private: bool
 ) -> tuple[Application, bool]:
     """Save an offer to the tracker (idempotent); returns the entry and whether it is new."""
-    if await session.get(JobOffer, offer_id) is None:
+    offer = await session.get(JobOffer, offer_id)
+    if offer is None or not is_visible(offer.source, private):
         raise TrackerError("Nie ma takiej oferty.")
     inserted = await session.scalar(
         insert(Application)

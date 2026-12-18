@@ -18,6 +18,7 @@ from jobradar.repositories.market import (
     scope_for,
     weekly_trend,
 )
+from jobradar.visibility import sees_private_offers
 from jobradar.web.routes import (
     OfferScope,
     OptionalUserDep,
@@ -52,13 +53,19 @@ async def gaps_page(
     cv = await get_owned_cv(session, current, cv_id)
     scope = offers if offers is not None else default_offer_scope(settings)
     analysis = (
-        await cv_gaps(session, cv, top_n=GAP_TOP_OFFERS, real_only=scope is OfferScope.REAL)
+        await cv_gaps(
+            session,
+            cv,
+            top_n=GAP_TOP_OFFERS,
+            real_only=scope is OfferScope.REAL,
+            private=sees_private_offers(current, settings),
+        )
         if cv.embedding is not None
         else None
     )
     return render(
         request, "gaps.html", current, cv=cv, analysis=analysis, scope=scope, top=GAP_TOP_OFFERS,
-        **await scope_context(session, settings, scope),
+        **await scope_context(session, settings, scope, current),
     )  # fmt: skip
 
 
@@ -79,7 +86,12 @@ async def market_page(
     current = page_user(user)
     scope = offers if offers is not None else default_offer_scope(settings)
     days = days if days in MARKET_PERIODS else 90
-    market = scope_for(datetime.now(UTC), days, real_only=scope is OfferScope.REAL)
+    market = scope_for(
+        datetime.now(UTC),
+        days,
+        real_only=scope is OfferScope.REAL,
+        private=sees_private_offers(current, settings),
+    )
     levels = await salary_by_column(session, market, "seniority")
     levels.sort(key=lambda s: SENIORITY_ORDER.index(s.group) if s.group in SENIORITY_ORDER else 99)
     charts = {
@@ -97,7 +109,7 @@ async def market_page(
         "market.html",
         current,
         scope=scope,
-        **await scope_context(session, settings, scope),
+        **await scope_context(session, settings, scope, current),
         days=days,
         periods=MARKET_PERIODS,
         summary=await market_summary(session, market),

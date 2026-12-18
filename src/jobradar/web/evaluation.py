@@ -15,14 +15,15 @@ from jobradar.models import CV, PUBLIC_SOURCES, JobOffer, Relevance, RelevanceLa
 from jobradar.repositories.matching import top_offers_for_cv
 from jobradar.repositories.search import any_terms_query, hybrid_search
 from jobradar.skills.extraction import cv_skills
+from jobradar.visibility import sees_private_offers, visible_offers
 from jobradar.web.routes import (
     OfferScope,
     OptionalUserDep,
     SessionDep,
     SettingsDep,
-    _load_pair,
     default_offer_scope,
     fragment,
+    load_pair,
     page_user,
     render,
     scope_context,
@@ -44,7 +45,9 @@ def can_label(user: User, settings: Settings) -> bool:
     return settings.environment == "local" or not user.is_demo
 
 
-async def labelling_pool(session: AsyncSession, cv: CV, *, real_only: bool) -> list[JobOffer]:
+async def labelling_pool(
+    session: AsyncSession, cv: CV, *, real_only: bool, private: bool
+) -> list[JobOffer]:
     """The best offers of both rankings plus the ones labelled before, in a neutral order.
 
     Ordered by id, not by rank, and without similarity scores: the labeller should judge the
@@ -52,9 +55,11 @@ async def labelling_pool(session: AsyncSession, cv: CV, *, real_only: bool) -> l
     """
     ids = {
         o.id
-        for o, _ in await top_offers_for_cv(session, cv.id, POOL_PER_METHOD, real_only=real_only)
+        for o, _ in await top_offers_for_cv(
+            session, cv.id, POOL_PER_METHOD, real_only=real_only, private=private
+        )
     }
-    candidates = select(JobOffer).where(JobOffer.expired_at.is_(None))
+    candidates = select(JobOffer).where(JobOffer.expired_at.is_(None), visible_offers(private))
     if real_only:
         candidates = candidates.where(JobOffer.source.not_in(PUBLIC_SOURCES))
     vector = [float(x) for x in cv.embedding] if cv.embedding is not None else None
@@ -70,7 +75,7 @@ async def labelling_pool(session: AsyncSession, cv: CV, *, real_only: bool) -> l
     query = (
         select(JobOffer)
         .options(joinedload(JobOffer.company))
-        .where(JobOffer.id.in_(ids) | JobOffer.id.in_(labelled))
+        .where(JobOffer.id.in_(ids) | JobOffer.id.in_(labelled), visible_offers(private))
         .order_by(JobOffer.id)
     )
     if real_only:
@@ -91,7 +96,8 @@ async def labels_page(
     cv = await get_owned_cv(session, current, cv_id)
     scope = offers if offers is not None else default_offer_scope(settings)
     pool = [] if cv.embedding is None else await labelling_pool(
-        session, cv, real_only=scope is OfferScope.REAL
+        session, cv, real_only=scope is OfferScope.REAL,
+        private=sees_private_offers(current, settings),
     )  # fmt: skip
     rows = await session.execute(
         select(RelevanceLabel.offer_id, RelevanceLabel.label).where(RelevanceLabel.cv_id == cv.id)
@@ -103,7 +109,7 @@ async def labels_page(
         current,
         cv=cv,
         scope=scope,
-        **await scope_context(session, settings, scope),
+        **await scope_context(session, settings, scope, current),
         pool=pool,
         labels=labels,
         labelled=sum(1 for o in pool if o.id in labels),
@@ -126,7 +132,7 @@ async def set_label(
     current = page_user(user)
     if not can_label(current, settings):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Demo account is read-only")
-    cv, offer = await _load_pair(session, current, cv_id, offer_id)
+    cv, offer = await load_pair(session, current, cv_id, offer_id, settings)
     if label == "":
         await session.execute(
             delete(RelevanceLabel).where(

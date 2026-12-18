@@ -24,7 +24,7 @@ async def setup(session: AsyncSession) -> tuple[int, int, int]:
     company = await make_company(session)
     demo = await make_offer(session, company, title="Demo Python Dev", embedding=vector(1.0))
     real = await make_offer(session, company, title="Real Python Dev", embedding=vector(0.6, 0.8))
-    real.source = "nofluffjobs"
+    real.source = "arbeitnow"  # a real offer from an official API: public
     await session.flush()
     return cv.id, demo.id, real.id
 
@@ -32,8 +32,8 @@ async def setup(session: AsyncSession) -> tuple[int, int, int]:
 async def test_real_only_skips_demo_offers(db_session: AsyncSession) -> None:
     cv_id, demo_id, real_id = await setup(db_session)
 
-    everything = await top_offers_for_cv(db_session, cv_id, 10)
-    real = await top_offers_for_cv(db_session, cv_id, 10, real_only=True)
+    everything = await top_offers_for_cv(db_session, cv_id, 10, private=True)
+    real = await top_offers_for_cv(db_session, cv_id, 10, real_only=True, private=True)
 
     assert [o.id for o, _ in everything] == [demo_id, real_id]  # demo wins on similarity
     assert [o.id for o, _ in real] == [real_id]
@@ -54,7 +54,7 @@ async def test_local_default_shows_only_real_offers(
     html = await open_matches(client, db_session)
     assert "Real Python Dev" in html and "Demo Python Dev" not in html
     assert '?offers=real" aria-current="true"' in html
-    assert "No Fluff Jobs" in html  # source tag on the card
+    assert "Arbeitnow" in html  # source tag on the card
 
 
 async def test_production_default_shows_all_and_toggle_switches(

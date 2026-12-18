@@ -12,6 +12,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from jobradar.models import PUBLIC_SOURCES, JobOffer, WorkMode
 from jobradar.repositories.search import SearchHit, hybrid_search, text_query
 from jobradar.services.fx import latest_rates_subquery, pln_amount
+from jobradar.visibility import visible_offers
 
 # Source filter value meaning "every source except the demo offers".
 REAL_SOURCES = "real"
@@ -40,7 +41,7 @@ class FilterOptions:
     seniorities: list[str] = field(default_factory=list)
 
 
-async def has_matchable_real_offers(session: AsyncSession) -> bool:
+async def has_matchable_real_offers(session: AsyncSession, *, private: bool) -> bool:
     """Whether any active offer from a real job source already has its embedding (one EXISTS)."""
     query = select(
         select(JobOffer.id)
@@ -48,6 +49,7 @@ async def has_matchable_real_offers(session: AsyncSession) -> bool:
             JobOffer.expired_at.is_(None),
             JobOffer.source.not_in(PUBLIC_SOURCES),
             JobOffer.embedding.is_not(None),
+            visible_offers(private),
         )
         .exists()
     )
@@ -63,8 +65,9 @@ def _filtered(
     filters: OfferFilters,
     now: datetime,
     top_pln: ColumnElement[Any],
+    private: bool,
 ) -> Select[*tuple[Any, ...]]:
-    query = query.where(JobOffer.expired_at.is_(None))
+    query = query.where(JobOffer.expired_at.is_(None), visible_offers(private))
     if filters.source == REAL_SOURCES:
         query = query.where(JobOffer.source.not_in(PUBLIC_SOURCES))
     elif filters.source:
@@ -84,7 +87,9 @@ def _filtered(
     return query
 
 
-def _top_pln_and_base(filters: OfferFilters, now: datetime) -> tuple[Any, Select[*tuple[Any, ...]]]:
+def _top_pln_and_base(
+    filters: OfferFilters, now: datetime, private: bool
+) -> tuple[Any, Select[*tuple[Any, ...]]]:
     rates = latest_rates_subquery()
     top_pln = pln_amount(
         func.coalesce(JobOffer.salary_max, JobOffer.salary_min),
@@ -92,7 +97,7 @@ def _top_pln_and_base(filters: OfferFilters, now: datetime) -> tuple[Any, Select
         rates.c.rate_pln,
     )
     joined = select(JobOffer).outerjoin(rates, rates.c.currency == JobOffer.salary_currency)
-    return top_pln, _filtered(joined, filters, now, top_pln)
+    return top_pln, _filtered(joined, filters, now, top_pln, private)
 
 
 async def search_offers(
@@ -104,12 +109,13 @@ async def search_offers(
     vector: list[float] | None,
     limit: int,
     offset: int = 0,
+    private: bool,
 ) -> tuple[list[tuple[JobOffer, SearchHit]], int]:
     """Filtered offers ranked by hybrid search (full text + vector, RRF), best first.
 
     Without a query vector (embedding service down) it degrades to full-text search only.
     """
-    _, base = _top_pln_and_base(filters, now)
+    _, base = _top_pln_and_base(filters, now, private)
     hits = await hybrid_search(session, base, tsquery=text_query(text), vector=vector)
     page = hits[offset : offset + limit]
     if not page:
@@ -133,13 +139,14 @@ async def browse_offers(
     limit: int,
     offset: int = 0,
     sort: OfferSort = OfferSort.NEWEST,
+    private: bool,
 ) -> tuple[list[JobOffer], int]:
     """Active offers matching the filters, with company and portal links.
 
     Newest first by default; `OfferSort.SALARY` puts the best paid (in PLN) first and offers
     without a salary (or with a currency that has no NBP rate yet) last.
     """
-    top_pln, base = _top_pln_and_base(filters, now)
+    top_pln, base = _top_pln_and_base(filters, now, private)
     total = await session.scalar(select(func.count()).select_from(base.subquery())) or 0
     newest = (JobOffer.created_at.desc(), JobOffer.id.desc())
     order = (top_pln.desc().nulls_last(), *newest) if sort is OfferSort.SALARY else newest
@@ -152,9 +159,11 @@ async def browse_offers(
     return list((await session.execute(query)).scalars()), int(total)
 
 
-async def filter_options(session: AsyncSession, top_technologies: int = 60) -> FilterOptions:
-    """Values present among active offers, for the filter controls."""
-    active = JobOffer.expired_at.is_(None)
+async def filter_options(
+    session: AsyncSession, *, private: bool, top_technologies: int = 60
+) -> FilterOptions:
+    """Values present among the active offers the viewer may see, for the filter controls."""
+    active = JobOffer.expired_at.is_(None) & visible_offers(private)
     sources = (
         await session.execute(
             select(JobOffer.source, func.count())

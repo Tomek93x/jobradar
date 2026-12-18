@@ -17,6 +17,9 @@ class User(TimestampMixin, Base):
     email: Mapped[str] = mapped_column(String(320), unique=True)
     full_name: Mapped[str] = mapped_column(String(200))
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # The project owner (logged in with the admin token): the only one who sees offers
+    # scraped from job portals (see jobradar.visibility).
+    is_owner: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # Set only for guests (anonymous visitors who uploaded their own CV): the account and all
     # its data are deleted after this moment (GDPR: we keep guest CVs for 24 h at most).
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)

@@ -127,7 +127,13 @@ async def test_parallel_llm_calls_are_capped_and_the_quota_holds(sessions: Sessi
             assert cv is not None
             try:
                 await assess_top_matches(
-                    session, scorer, cv, limit=limit, subject=subject, max_concurrency=2
+                    session,
+                    scorer,
+                    cv,
+                    limit=limit,
+                    subject=subject,
+                    max_concurrency=2,
+                    private=True,
                 )
             except QuotaExceededError:
                 return 0

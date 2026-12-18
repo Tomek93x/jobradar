@@ -184,6 +184,7 @@ async def assess_top_matches(
     limit: int,
     subject: QuotaSubject,
     max_concurrency: int,
+    private: bool,
 ) -> tuple[list[AssessedMatch], Quota]:
     """Assess the CV's top `limit` vector matches with the LLM; best LLM score first.
 
@@ -194,7 +195,7 @@ async def assess_top_matches(
     """
     cv_id = cv.id
     cv_text = cv_embedding_text(cv)
-    candidates = await top_offers_for_cv(session, cv_id, limit)
+    candidates = await top_offers_for_cv(session, cv_id, limit, private=private)
     existing = {
         m.offer_id: m
         for m in (

@@ -24,6 +24,7 @@ from jobradar.services.assessment import (
     assess_top_matches,
     quota_subject_for,
 )
+from jobradar.visibility import sees_private_offers
 
 router = APIRouter(prefix="/cvs", tags=["matching"])
 
@@ -46,6 +47,7 @@ async def match_offers(
     session: SessionDep,
     queue: QueueDep,
     user: UserDep,
+    settings: Annotated[Settings, Depends(get_settings)],
     limit: Annotated[int, Query(ge=1, le=50)] = 10,
 ) -> CvMatches:
     """Top `limit` offers most similar to the CV (cosine similarity of embeddings).
@@ -61,7 +63,9 @@ async def match_offers(
             status.HTTP_409_CONFLICT, detail="CV embedding is not ready yet, try again shortly"
         )
 
-    matches = await top_offers_for_cv(session, cv_id, limit)
+    matches = await top_offers_for_cv(
+        session, cv_id, limit, private=sees_private_offers(user, settings)
+    )
     return CvMatches(
         cv_id=cv_id,
         items=[
@@ -120,6 +124,7 @@ async def assess_matches(
             limit=limit,
             subject=quota_subject_for(user, client_ip(request), settings),
             max_concurrency=settings.llm_max_concurrency,
+            private=sees_private_offers(user, settings),
         )
     except QuotaExceededError as exc:
         raise HTTPException(

@@ -21,8 +21,8 @@ from jobradar.web.routes import (
     QueueDep,
     SessionDep,
     SettingsDep,
-    _load_pair,
     fragment,
+    load_pair,
     page_user,
 )
 
@@ -48,7 +48,7 @@ async def start(
     queue: QueueDep,
 ) -> HTMLResponse:
     current = page_user(user)
-    cv, offer = await _load_pair(session, current, cv_id, offer_id)
+    cv, offer = await load_pair(session, current, cv_id, offer_id, settings)
     ids = {"cv_id": cv.id, "offer_id": offer.id}
     cached = await current_prep(session, generator.model, cv, offer)
     if cached is not None:
@@ -82,12 +82,13 @@ async def poll(
     job: str,
     user: OptionalUserDep,
     session: SessionDep,
+    settings: SettingsDep,
     generator: GeneratorDep,
     queue: QueueDep,
     poll: int = 1,
 ) -> HTMLResponse:
     current = page_user(user)
-    cv, offer = await _load_pair(session, current, cv_id, offer_id)
+    cv, offer = await load_pair(session, current, cv_id, offer_id, settings)
     ids = {"cv_id": cv.id, "offer_id": offer.id}
     done = await current_prep(session, generator.model, cv, offer)
     if done is not None:

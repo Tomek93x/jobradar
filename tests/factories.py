@@ -38,8 +38,11 @@ async def make_offer(
     return offer
 
 
-async def make_user_with_cv(session: AsyncSession, email: str = "demo@example.com") -> CV:
-    user = User(email=email, full_name="Demo User", is_demo=True)
+async def make_user_with_cv(
+    session: AsyncSession, email: str = "demo@example.com", *, owner: bool = False
+) -> CV:
+    """A demo user with a CV, or with `owner` the project owner (sees portal offers)."""
+    user = User(email=email, full_name="Demo User", is_demo=not owner, is_owner=owner)
     cv = CV(user=user, title="Backend CV", content="Python, FastAPI, PostgreSQL")
     session.add(cv)
     await session.flush()

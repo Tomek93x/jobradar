@@ -1,4 +1,6 @@
-"""Offers fetched from job sources: description never public, links shown, expired skipped."""
+"""Offers fetched from job sources: description never shown (not even to the owner), links
+shown, expired skipped. Portal offers are seen by the owner only (tests/test_private_offers.py).
+"""
 
 from datetime import UTC, datetime
 
@@ -36,6 +38,8 @@ async def test_api_hides_description_of_fetched_offers(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     offer_id = await fetched_offer(db_session)
+    owner = await make_user_with_cv(db_session, owner=True)
+    login_as(client, owner.user_id)
 
     single = (await client.get(f"/offers/{offer_id}")).json()
     listing = (await client.get("/offers")).text
@@ -57,7 +61,7 @@ async def test_offer_page_shows_links_but_not_description(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     offer_id = await fetched_offer(db_session)
-    cv = await make_user_with_cv(db_session)
+    cv = await make_user_with_cv(db_session, owner=True)
     login_as(client, cv.user_id)
 
     html = (await client.get(f"/app/cvs/{cv.id}/offers/{offer_id}")).text
@@ -73,7 +77,7 @@ async def test_expired_offers_are_not_matched(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     await fetched_offer(db_session, expired_at=datetime.now(UTC))
-    cv = await make_user_with_cv(db_session)
+    cv = await make_user_with_cv(db_session, owner=True)  # sees portal offers, if active
     cv_id, user_id = cv.id, cv.user_id  # embedding expires the row
     provider = FakeEmbeddingProvider()
     await embed_pending_offers(db_session, provider)

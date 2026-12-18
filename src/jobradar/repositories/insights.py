@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from jobradar.models import CV, PUBLIC_SOURCES, JobOffer
 from jobradar.skills.extraction import CvSkills
+from jobradar.visibility import visible_offers
 
 
 @dataclass(frozen=True)
@@ -25,7 +26,7 @@ class GapAnalysis:
 
 
 async def skill_frequencies(
-    session: AsyncSession, cv_id: int, top_n: int, *, real_only: bool
+    session: AsyncSession, cv_id: int, top_n: int, *, real_only: bool, private: bool
 ) -> tuple[int, list[tuple[str, int]]]:
     """How many of the CV's `top_n` best-matching offers mention each technology.
 
@@ -39,6 +40,7 @@ async def skill_frequencies(
             JobOffer.embedding.is_not(None),
             JobOffer.expired_at.is_(None),
             JobOffer.skills.is_not(None),
+            visible_offers(private),
         )
         .order_by(JobOffer.embedding.cosine_distance(cv_vector), JobOffer.id)
         .limit(top_n)
@@ -62,9 +64,17 @@ async def skill_frequencies(
 
 
 async def cv_gaps(
-    session: AsyncSession, cv: CV, *, top_n: int = 50, real_only: bool = False, shown: int = 20
+    session: AsyncSession,
+    cv: CV,
+    *,
+    private: bool,
+    top_n: int = 50,
+    real_only: bool = False,
+    shown: int = 20,
 ) -> GapAnalysis:
-    analysed, counts = await skill_frequencies(session, cv.id, top_n, real_only=real_only)
+    analysed, counts = await skill_frequencies(
+        session, cv.id, top_n, real_only=real_only, private=private
+    )
     have = CvSkills(cv.content)
     shares = [SkillShare(name, n, round(100 * n / analysed), have.has(name)) for name, n in counts]
     return GapAnalysis(

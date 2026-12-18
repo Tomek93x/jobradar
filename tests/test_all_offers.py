@@ -80,7 +80,8 @@ async def catalogue(session: AsyncSession) -> None:
 
 
 async def titles(session: AsyncSession, **filters: object) -> list[str]:
-    found, total = await browse_offers(session, OfferFilters(**filters), NOW, limit=50)  # type: ignore[arg-type]
+    query = OfferFilters(**filters)  # type: ignore[arg-type]
+    found, total = await browse_offers(session, query, NOW, limit=50, private=True)
     assert total == len(found)
     return [o.title for o in found]
 
@@ -115,7 +116,7 @@ async def test_each_filter(db_session: AsyncSession) -> None:
 
 async def test_filter_options_come_from_active_offers(db_session: AsyncSession) -> None:
     await catalogue(db_session)
-    options = await filter_options(db_session)
+    options = await filter_options(db_session, private=True)
     assert dict(options.sources) == {"nofluffjobs": 1, "arbeitnow": 1, "remotive": 1, "manual": 1}
     assert options.technologies[0] == ("Python", 2)  # the expired offer is not counted
     assert options.seniorities == ["mid", "senior"]
@@ -123,15 +124,17 @@ async def test_filter_options_come_from_active_offers(db_session: AsyncSession) 
 
 async def test_pagination_counts_all_matches(db_session: AsyncSession) -> None:
     await catalogue(db_session)
-    page2, total = await browse_offers(db_session, OfferFilters(), NOW, limit=3, offset=3)
+    page2, total = await browse_offers(
+        db_session, OfferFilters(), NOW, limit=3, offset=3, private=True
+    )
     assert total == 4 and [o.title for o in page2] == ["Go Hourly"]
 
 
 # --- the page ---
 
 
-async def logged_in(client: AsyncClient, session: AsyncSession) -> None:
-    cv = await make_user_with_cv(session)
+async def logged_in(client: AsyncClient, session: AsyncSession, *, owner: bool = False) -> None:
+    cv = await make_user_with_cv(session, owner=owner)
     login_as(client, cv.user_id)
 
 
@@ -143,7 +146,7 @@ async def test_page_lists_filters_and_links_without_descriptions(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     await catalogue(db_session)
-    await logged_in(client, db_session)
+    await logged_in(client, db_session, owner=True)  # "Python Senior" comes from a portal
 
     html = (await client.get("/app/offers?tech=python&mode=remote")).text
 

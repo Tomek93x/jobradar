@@ -8,11 +8,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from jobradar.models import Company, JobOffer, WorkMode
+from jobradar.visibility import visible_offers
 
 
 def _filtered(
-    query: Select[*tuple[Any, ...]], company_id: int | None, work_mode: WorkMode | None
+    query: Select[*tuple[Any, ...]],
+    company_id: int | None,
+    work_mode: WorkMode | None,
+    private: bool,
 ) -> Select[*tuple[Any, ...]]:
+    query = query.where(visible_offers(private))
     if company_id is not None:
         query = query.where(JobOffer.company_id == company_id)
     if work_mode is not None:
@@ -20,11 +25,12 @@ def _filtered(
     return query
 
 
-async def get_offer(session: AsyncSession, offer_id: int) -> JobOffer | None:
+async def get_offer(session: AsyncSession, offer_id: int, *, private: bool) -> JobOffer | None:
+    """The offer, or None if it does not exist or is private to the owner (`private` off)."""
     query = (
         select(JobOffer)
         .options(selectinload(JobOffer.company))
-        .where(JobOffer.id == offer_id)
+        .where(JobOffer.id == offer_id, visible_offers(private))
         # Refresh server-side values (e.g. updated_at) even if the object is already loaded.
         .execution_options(populate_existing=True)
     )
@@ -38,12 +44,13 @@ async def list_offers(
     offset: int,
     company_id: int | None = None,
     work_mode: WorkMode | None = None,
+    private: bool,
 ) -> tuple[Sequence[JobOffer], int]:
-    total_query = _filtered(select(func.count(JobOffer.id)), company_id, work_mode)
+    total_query = _filtered(select(func.count(JobOffer.id)), company_id, work_mode, private)
     total = (await session.execute(total_query)).scalar_one()
 
     items_query = _filtered(
-        select(JobOffer).options(selectinload(JobOffer.company)), company_id, work_mode
+        select(JobOffer).options(selectinload(JobOffer.company)), company_id, work_mode, private
     )
     items_query = (
         items_query.order_by(JobOffer.published_at.desc().nulls_last(), JobOffer.id.desc())
@@ -71,7 +78,7 @@ async def create_offer(session: AsyncSession, data: dict[str, Any]) -> JobOffer:
     offer = JobOffer(**data)
     session.add(offer)
     await session.commit()
-    created = await get_offer(session, offer.id)
+    created = await get_offer(session, offer.id, private=True)
     assert created is not None
     return created
 
@@ -82,7 +89,7 @@ async def update_offer(session: AsyncSession, offer: JobOffer, changes: dict[str
     if changes.keys() & {"title", "description", "technologies"}:
         offer.skills = None  # re-extracted by the worker
     await session.commit()
-    updated = await get_offer(session, offer.id)
+    updated = await get_offer(session, offer.id, private=True)
     assert updated is not None
     return updated
 

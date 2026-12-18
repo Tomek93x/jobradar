@@ -29,7 +29,7 @@ def near(rank: int) -> list[float]:
 
 
 async def gap_setup(session: AsyncSession) -> CV:
-    cv = await make_user_with_cv(session)
+    cv = await make_user_with_cv(session, owner=True)  # most offers come from portals
     cv.content = "Python developer: FastAPI, PostgreSQL, Docker, k8s."
     cv.embedding = near(0)
     company = await make_company(session)
@@ -54,7 +54,7 @@ async def gap_setup(session: AsyncSession) -> CV:
 async def test_skill_frequencies_over_the_best_matches(db_session: AsyncSession) -> None:
     cv = await gap_setup(db_session)
 
-    analysed, counts = await skill_frequencies(db_session, cv.id, 4, real_only=True)
+    analysed, counts = await skill_frequencies(db_session, cv.id, 4, real_only=True, private=True)
 
     assert analysed == 4  # the 4 nearest real offers with extracted skills
     assert counts == [("AWS", 3), ("Python", 3), ("Terraform", 3), ("Go", 1),
@@ -64,7 +64,7 @@ async def test_skill_frequencies_over_the_best_matches(db_session: AsyncSession)
 async def test_gaps_exclude_what_the_cv_already_has(db_session: AsyncSession) -> None:
     cv = await gap_setup(db_session)
 
-    gaps = await cv_gaps(db_session, cv, top_n=5, real_only=False)
+    gaps = await cv_gaps(db_session, cv, top_n=5, real_only=False, private=True)
 
     assert gaps.analysed == 5
     assert [(s.name, s.percent) for s in gaps.missing] == [
@@ -149,7 +149,7 @@ async def market_catalogue(session: AsyncSession) -> None:
     await market_offer(session, "Old", (90000, 90000), age=timedelta(days=200))
 
 
-SCOPE = scope_for(MARKET_NOW, 90, real_only=True)
+SCOPE = scope_for(MARKET_NOW, 90, real_only=True, private=True)
 
 
 def quartiles(values: Sequence[float]) -> tuple[int, int, int]:
@@ -213,7 +213,9 @@ async def test_weekly_trend_with_moving_average_and_change(db_session: AsyncSess
 async def test_market_summary_and_scope(db_session: AsyncSession) -> None:
     await market_catalogue(db_session)
     real = await market_summary(db_session, SCOPE)
-    everything = await market_summary(db_session, scope_for(MARKET_NOW, 90, real_only=False))
+    everything = await market_summary(
+        db_session, scope_for(MARKET_NOW, 90, real_only=False, private=True)
+    )
     assert (real.offers, real.salaried) == (11, 9)  # USD without a rate is not salaried
     assert (everything.offers, everything.salaried) == (12, 10)
 
@@ -222,7 +224,7 @@ async def test_market_page_runs_a_fixed_number_of_queries(
     client: AsyncClient, db_session: AsyncSession, query_counter: QueryCounter
 ) -> None:
     await market_catalogue(db_session)
-    cv = await make_user_with_cv(db_session)
+    cv = await make_user_with_cv(db_session, owner=True)
     login_as(client, cv.user_id)
     db_session.expunge_all()
     query_counter.reset()
