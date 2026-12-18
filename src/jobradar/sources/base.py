@@ -13,7 +13,7 @@ from jobradar.sources.http import PoliteClient
 
 @dataclass
 class FetchedOffer:
-    """Only the basic facts of an offer, plus the description for local embeddings."""
+    """Only the basic facts of an offer, plus the description (for embeddings only, never shown)."""
 
     source: str
     url: str
@@ -29,10 +29,6 @@ class FetchedOffer:
     technologies: list[str] = field(default_factory=list)
     published_at: datetime | None = None
     valid_through: datetime | None = None
-
-
-class ScrapingNotAllowedError(RuntimeError):
-    """A portal adapter was created outside JOBRADAR_ENVIRONMENT=local."""
 
 
 class SourceUnavailableError(RuntimeError):
@@ -61,6 +57,10 @@ class JobSource(Protocol):
         ...
 
 
+# Portals are scraped at most this often (the hourly job passes them over in between).
+PORTAL_INTERVAL = timedelta(hours=6)
+
+
 class BaseSource:
     info: ClassVar[SourceInfo]
     min_interval: ClassVar[timedelta] = timedelta(minutes=55)
@@ -81,21 +81,22 @@ class BaseSource:
             delay_seconds=self.settings.fetch_delay_seconds,
             max_requests=self.settings.fetch_max_requests,
             check_robots=self.check_robots,
+            retries=self.settings.fetch_retries,
+            backoff_seconds=self.settings.fetch_backoff_seconds,
         )
 
 
 class PortalSource(BaseSource):
-    """Scraper of a job portal's public pages: local use only, robots.txt always checked."""
+    """Scraper of a job portal's public pages, robots.txt always checked.
+
+    Runs wherever it is listed in JOBRADAR_FETCH_SOURCES, at most every PORTAL_INTERVAL; the
+    offers it brings are private to the owner (see jobradar.visibility).
+    """
 
     check_robots = True
+    min_interval = PORTAL_INTERVAL
 
     def __init__(self, settings: Settings) -> None:
-        # Hard block, independent of the registry: scrapers never run in production.
-        if settings.environment != "local":
-            raise ScrapingNotAllowedError(
-                f"{self.info.label}: scrapery portali działają tylko przy "
-                "JOBRADAR_ENVIRONMENT=local (prywatny, lokalny użytek)."
-            )
         if not settings.fetch_contact:
             raise SourceUnavailableError(
                 f"{self.info.label}: ustaw JOBRADAR_FETCH_CONTACT (kontakt w User-Agent)."

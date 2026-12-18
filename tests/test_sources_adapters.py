@@ -1,7 +1,7 @@
 """Adapters on recorded / documented responses (see tests/fixtures/sources/README.md)."""
 
 from collections.abc import Collection
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -14,7 +14,6 @@ from jobradar.sources.adapters import JustJoinIt, NoFluffJobs
 from jobradar.sources.base import (
     BaseSource,
     FetchedOffer,
-    ScrapingNotAllowedError,
     SourceUnavailableError,
 )
 from jobradar.sources.http import PoliteClient
@@ -348,18 +347,35 @@ async def test_adzuna_maps_yearly_salary_and_needs_keys() -> None:
 # --- registry ---
 
 
+@pytest.mark.parametrize("adapter", [NoFluffJobs, JustJoinIt])
+def test_scrapers_can_run_in_production(adapter: type[BaseSource]) -> None:
+    """Owner's decision 2026-12-18: the scrapers run on the server too; their offers stay
+    private to the owner (tests/test_private_offers.py)."""
+    source = create_source(adapter.info.name, settings(environment="production"))
+    assert isinstance(source, adapter) and source.check_robots
+    assert source.min_interval == timedelta(hours=6)  # every few hours, never hourly
+
+
 @pytest.mark.parametrize("name", ["nofluffjobs", "justjoinit"])
-def test_registry_blocks_scrapers_in_production(name: str) -> None:
-    with pytest.raises(ScrapingNotAllowedError):
-        create_source(name, settings(environment="production"))
+def test_portals_are_enabled_only_when_listed_in_fetch_sources(name: str) -> None:
+    unlisted = settings(environment="production", fetch_sources="arbeitnow,adzuna")
+    listed = settings(environment="production", fetch_sources=f"arbeitnow,adzuna,{name}")
+
+    assert name not in enabled_names(unlisted)
+    assert name in enabled_names(listed)
+    status = {s.info.name: s for s in statuses(listed)}[name]
+    assert status.enabled and status.available
+    assert not {s.info.name: s for s in statuses(unlisted)}[name].enabled
 
 
 @pytest.mark.parametrize("adapter", [NoFluffJobs, JustJoinIt])
-def test_scraper_classes_refuse_production_even_without_the_registry(
-    adapter: type[BaseSource],
-) -> None:
-    with pytest.raises(ScrapingNotAllowedError):
-        adapter(settings(environment="production"))
+def test_scrapers_still_need_a_contact(adapter: type[BaseSource]) -> None:
+    with pytest.raises(SourceUnavailableError, match="JOBRADAR_FETCH_CONTACT"):
+        create_source(adapter.info.name, settings(environment="production", fetch_contact=None))
+
+
+def test_nofluffjobs_reads_only_the_python_listing() -> None:
+    assert NoFluffJobs.listings == ("https://nofluffjobs.com/pl/Python?page=2",)
 
 
 def test_rocketjobs_is_covered_by_justjoinit() -> None:
@@ -374,13 +390,13 @@ def test_cloudflare_portals_are_unavailable_everywhere(name: str) -> None:
         create_source(name, settings())
 
 
-def test_production_runs_only_official_apis() -> None:
+def test_sources_available_in_production() -> None:
     production = settings(
         environment="production",
         fetch_sources="nofluffjobs,justjoinit,arbeitnow,remotive,adzuna,pracuj",
     )
     available = {s.info.name for s in statuses(production) if s.available}
-    assert available == {"arbeitnow", "remotive"}  # adzuna needs keys
+    assert available == {"nofluffjobs", "justjoinit", "arbeitnow", "remotive"}  # adzuna: keys
     assert enabled_names(production) == [
         "nofluffjobs",
         "justjoinit",

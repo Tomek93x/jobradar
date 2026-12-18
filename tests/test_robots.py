@@ -19,6 +19,7 @@ def load(name: str) -> RobotsTxt:
         # No Fluff Jobs: "Allow: /" first, then specific disallows (longest match wins).
         ("nofluffjobs", "https://nofluffjobs.com/pl/job/python-dev-acme-warszawa", True),
         ("nofluffjobs", "https://nofluffjobs.com/pl/backend?page=2", True),
+        ("nofluffjobs", "https://nofluffjobs.com/pl/Python?page=2", True),  # listing in use
         ("nofluffjobs", "https://nofluffjobs.com/pl/posting/ABC", False),
         ("nofluffjobs", "https://nofluffjobs.com/api/search/posting", False),
         ("nofluffjobs", "https://nofluffjobs.com/pl/job/job/x", False),  # */job/job/*

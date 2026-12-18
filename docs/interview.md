@@ -186,16 +186,17 @@ Kwoty są przeliczane na PLN w tym samym zapytaniu: podzapytanie z najnowszymi k
 
 ## Decyzje
 
-### 20. Jak pobierasz prawdziwe oferty i dlaczego nie scrapujesz w produkcji?
-- **Tylko lokalnie:** scrapery portali działają wyłącznie przy `JOBRADAR_ENVIRONMENT=local`
-  (`sources/registry.py`, `sources/base.py`). Pilnują tego testy
-  `test_scrapers_never_run_in_production` i `test_registry_blocks_scrapers_in_production`.
+### 20. Jak pobierasz prawdziwe oferty i komu je pokazujesz?
+- **Prywatnie:** scrapery portali działają także na serwerze, ale ich oferty widzi i dopasowuje
+  tylko konto właściciela. Reguła jest w jednym miejscu (`visibility.py`): każde zapytanie
+  o oferty dostaje flagę `private`, a testy w `tests/test_private_offers.py` sprawdzają, że
+  demo, goście i publiczne API ich nie widzą.
 - **Zasady ruchu:** robots.txt czytany przy każdym uruchomieniu (własny parser zgodny
   z RFC 9309), uczciwy User-Agent z kontaktem, brak cookies, przerwa między zapytaniami.
   403, 429 albo CAPTCHA wyłącza źródło do północy.
 - **Portale z Cloudflare** są oznaczone jako niedostępne: obejście zabezpieczeń nie wchodzi
   w grę (`docs/sources.md`).
-- **Produkcja:** oficjalne API (Arbeitnow) i dane demo.
+- **Publiczne demo:** oficjalne API (Arbeitnow, Adzuna) i dane demo.
 - **Deduplikacja:** odcisk z firmy, tytułu i lokalizacji (`services/ingest.py`); ta sama
   oferta z kilku portali to jeden rekord z kilkoma linkami.
 - **Prywatność treści:** pełne opisy służą tylko do embeddingów i nie są pokazywane w UI ani

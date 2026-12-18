@@ -8,9 +8,10 @@ JobRadar to projekt portfolio: aplikacja webowa dopasowująca oferty pracy do CV
 - **Ocena przez LLM:** dla najlepszych kandydatów LLM wystawia ocenę dopasowania z uzasadnieniem
   (a w dalszej kolejności generuje list motywacyjny).
 - **Dane demo:** publiczne demo działa na przygotowanej bazie ofert ładowanej skryptem seed.
-- **Prawdziwe oferty:** pobieranie z portali (scrapery) wyłącznie do prywatnego, lokalnego
-  użytku właściciela (`JOBRADAR_ENVIRONMENT=local`). W produkcji działają tylko źródła
-  z oficjalnym API. Zasady poniżej; stan źródeł w `docs/sources.md`.
+- **Prawdziwe oferty:** oficjalne API (oferty publiczne) oraz scrapery portali No Fluff Jobs
+  i Just Join IT, które działają lokalnie i na produkcji, ale wyłącznie do prywatnego użytku
+  właściciela: ich oferty widzi i dopasowuje tylko konto właściciela (decyzja z 2026-12-18).
+  Zasady poniżej; stan źródeł w `docs/sources.md`.
 - **Frontend:** renderowany po stronie serwera (Jinja2 + HTMX), bez osobnej aplikacji SPA.
 - **Konto demo:** logowanie jednym kliknięciem, żeby rekruter mógł od razu przetestować aplikację.
 - **Wdrożenie docelowe:** VPS z k3s (Helm), aplikacja pod publicznym adresem.
@@ -50,13 +51,16 @@ JobRadar to projekt portfolio: aplikacja webowa dopasowująca oferty pracy do CV
 4. **Stop przy blokadzie:** odpowiedź 403, 429 albo strona z CAPTCHA/wyzwaniem natychmiast
    zatrzymuje adapter, wyłącza go do następnego dnia i loguje powód.
 5. **Ruch jak u człowieka:** 1 zapytanie na kilka sekund na portal, limit stron na
-   uruchomienie, tylko oferty IT z Polski.
+   uruchomienie, portal nie częściej niż co kilka godzin, tylko oferty IT z Polski.
 6. **Minimum danych:** tytuł, firma, lokalizacja, tryb pracy, widełki, waluta, technologie,
-   poziom, data, link do oryginału. Pełny opis tylko lokalnie do embeddingów, nigdy publicznie
-   (ani w UI, ani w API).
-7. **Produkcja:** adaptery portali są twardo zablokowane poza `JOBRADAR_ENVIRONMENT=local`
-   (pilnuje tego test). Testy i CI nie wykonują prawdziwych zapytań: tylko nagrane,
-   zanonimizowane odpowiedzi w `tests/fixtures/sources/`.
+   poziom, data, link do oryginału. Pełny opis tylko do embeddingów, nigdy nie jest pokazywany
+   (ani w UI, ani w API, także właścicielowi).
+7. **Prywatność ofert z portali:** portal działa tylko, gdy jest na liście
+   `JOBRADAR_FETCH_SOURCES`. Jego oferty są widoczne i dopasowywane wyłącznie dla właściciela
+   (`User.is_owner`, logowanie tokenem admina na `/owner/login`) albo lokalnie; inni użytkownicy
+   i API publiczne widzą tylko oferty z oficjalnych API i demo (`jobradar.visibility`, pilnują
+   tego testy w `tests/test_private_offers.py`). Testy i CI nie wykonują prawdziwych zapytań:
+   tylko nagrane, zanonimizowane odpowiedzi w `tests/fixtures/sources/`.
 
 ## Konwencje kodu
 - Kod aplikacji w `src/jobradar/` (layout `src/`), testy w `tests/`.

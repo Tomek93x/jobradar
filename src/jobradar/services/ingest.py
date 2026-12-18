@@ -2,7 +2,7 @@
 
 One run of one source:
 1. skip it if it is disabled (blocked earlier today), too soon after the last run, or cannot
-   run here (no adapter, production lock, missing keys/contact): recorded with the reason;
+   run (no adapter, missing keys/contact): recorded with the reason;
 2. fetch offers politely (see sources.http) and upsert each one:
    - a known URL: refresh last_seen_at; rewrite and re-embed only if the content changed,
    - an unknown URL of an offer already stored from another portal (same fingerprint): add a
@@ -33,7 +33,6 @@ from jobradar.queue import EMBED_OFFERS, JobQueue
 from jobradar.sources.base import (
     BaseSource,
     FetchedOffer,
-    ScrapingNotAllowedError,
     SourceNotConfiguredError,
     SourceUnavailableError,
 )
@@ -217,15 +216,20 @@ async def _skip_reason(
     )
     if disabled is not None and disabled > now:
         return f"wyłączone po blokadzie do {disabled.astimezone(POLISH_TIME):%Y-%m-%d %H:%M}"
-    if min_interval is not None and not force:
-        last = await session.scalar(
-            select(func.max(FetchRun.started_at)).where(
-                FetchRun.source == name, FetchRun.status.in_(("ok", "stopped", "error"))
-            )
-        )
-        if last is not None and last > now - min_interval:
-            return "za wcześnie od poprzedniego uruchomienia"
+    if min_interval is not None and not force and await _too_soon(session, name, min_interval, now):
+        return "za wcześnie od poprzedniego uruchomienia"
     return None
+
+
+async def _too_soon(
+    session: AsyncSession, name: str, min_interval: timedelta, now: datetime
+) -> bool:
+    last = await session.scalar(
+        select(func.max(FetchRun.started_at)).where(
+            FetchRun.source == name, FetchRun.status.in_(("ok", "stopped", "error"))
+        )
+    )
+    return last is not None and last > now - min_interval
 
 
 def record_run_metrics(run: FetchRun) -> None:
@@ -255,7 +259,7 @@ async def run_source(
     source: BaseSource | None = None
     try:
         source = create_source(name, settings)
-    except (SourceUnavailableError, ScrapingNotAllowedError, ValueError) as exc:
+    except (SourceUnavailableError, ValueError) as exc:
         reason: str | None = str(exc)
     else:
         reason = await _skip_reason(session, name, source.min_interval, now, force)
@@ -326,20 +330,41 @@ async def run_source(
 
 
 async def run_enabled_sources(
-    session: AsyncSession, settings: Settings, queue: JobQueue
+    session: AsyncSession,
+    settings: Settings,
+    queue: JobQueue,
+    *,
+    client_factory: ClientFactory | None = None,
+    now: datetime | None = None,
 ) -> list[FetchRun]:
-    """Every source enabled in JOBRADAR_FETCH_SOURCES, one after another.
+    """Every source enabled in JOBRADAR_FETCH_SOURCES, one after another (the hourly job).
 
-    A source still waiting for its credentials (e.g. Adzuna keys) is passed over without a
-    recorded run, so it can be enabled ahead of time without filling the run history."""
+    Passed over without a recorded run, so they do not fill the run history:
+    - a source still waiting for its credentials (e.g. Adzuna keys), so it can be enabled ahead
+      of time;
+    - a source whose interval has not passed yet (portals run every few hours, see
+      PORTAL_INTERVAL).
+    A failing source ends up as an "error" run and never stops the others."""
     runs = []
     for name in enabled_names(settings):
         try:
-            create_source(name, settings)
+            source = create_source(name, settings)
         except SourceNotConfiguredError as exc:
             logger.info("Source %s not configured yet: %s", name, exc)
             continue
-        except (SourceUnavailableError, ScrapingNotAllowedError, ValueError):
+        except (SourceUnavailableError, ValueError):
             pass  # recorded as a skipped run below
-        runs.append(await run_source(session, name, settings, queue))
+        else:
+            if await _too_soon(session, name, source.min_interval, now or datetime.now(UTC)):
+                logger.debug("Source %s: interval of %s not passed yet", name, source.min_interval)
+                continue
+        try:
+            runs.append(
+                await run_source(
+                    session, name, settings, queue, client_factory=client_factory, now=now
+                )
+            )
+        except Exception:  # e.g. the database hiccuped: the remaining sources still run
+            await session.rollback()
+            logger.exception("Source %s: run failed", name)
     return runs

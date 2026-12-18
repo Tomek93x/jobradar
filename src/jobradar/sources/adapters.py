@@ -45,7 +45,7 @@ async def _offer_page(
     return None
 
 
-# --- portals (local only) ---
+# --- portals (scrapers; offers private to the owner) ---
 
 
 class ListingPortal(PortalSource):
@@ -73,10 +73,16 @@ class ListingPortal(PortalSource):
 
 
 class NoFluffJobs(ListingPortal):
+    """Python offers only (the owner's profile), like the Just Join IT categories.
+
+    The listing renders pages cumulatively: `?page=2` holds the first 40 offers (checked live
+    on 2026-12-18), so one request covers two pages.
+    """
+
     info = CATALOG["nofluffjobs"]
     base = "https://nofluffjobs.com"
-    categories: ClassVar[tuple[str, ...]] = ("backend", "data", "devops", "fullstack", "frontend")
-    listings = tuple(f"https://nofluffjobs.com/pl/{c}" for c in categories)
+    categories: ClassVar[tuple[str, ...]] = ("Python",)
+    listings = tuple(f"https://nofluffjobs.com/pl/{c}?page=2" for c in categories)
     _job_link = re.compile(r'href="(/pl/job/[a-z0-9-]+)"')
 
     def offer_urls(self, listing: str) -> list[str]:
@@ -100,7 +106,7 @@ class JustJoinIt(ListingPortal):
         return list(dict.fromkeys(self._offer_url.findall(listing)))  # unique, in list order
 
 
-# --- official APIs (allowed in production) ---
+# --- official APIs (offers visible to everyone) ---
 
 
 class Arbeitnow(BaseSource):

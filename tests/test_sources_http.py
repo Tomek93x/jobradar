@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from jobradar.config import Settings
-from jobradar.sources.base import PortalSource, ScrapingNotAllowedError, SourceUnavailableError
+from jobradar.sources.base import PortalSource, SourceUnavailableError
 from jobradar.sources.catalog import CATALOG
 from jobradar.sources.http import (
     PoliteClient,
@@ -65,6 +65,7 @@ def make_client(
     check_robots: bool = True,
     max_requests: int = 10,
     fake_time: FakeTime | None = None,
+    retries: int = 0,
 ) -> PoliteClient:
     fake_time = fake_time or FakeTime()
     return PoliteClient(
@@ -73,6 +74,8 @@ def make_client(
         delay_seconds=5,
         max_requests=max_requests,
         check_robots=check_robots,
+        retries=retries,
+        backoff_seconds=10,
         transport=httpx.MockTransport(recorder),
         sleep=fake_time.sleep,
         clock=fake_time.clock,
@@ -209,18 +212,97 @@ async def test_server_errors_are_errors_not_blocks() -> None:
             await client.get("https://nofluffjobs.com/pl/job/a")
 
 
-# --- production lock ---
+# --- retries with backoff ---
+
+
+class Sequence:
+    """Responses for one path, one per request (the last one repeats); an exception is raised."""
+
+    def __init__(self, *responses: httpx.Response | Exception) -> None:
+        self.responses = list(responses)
+        self.requests: list[httpx.Request] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text=NFJ_ROBOTS)
+        self.requests.append(request)
+        item = self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+def retrying_client(handler: Sequence, fake_time: FakeTime) -> PoliteClient:
+    return PoliteClient(
+        "nofluffjobs",
+        contact="owner@example.com",
+        delay_seconds=5,
+        max_requests=10,
+        check_robots=True,
+        retries=2,
+        backoff_seconds=10,
+        transport=httpx.MockTransport(handler),
+        sleep=fake_time.sleep,
+        clock=fake_time.clock,
+    )
+
+
+async def test_transient_server_error_is_retried_after_a_backoff() -> None:
+    fake_time = FakeTime()
+    handler = Sequence(html("busy", 503), html("ok"))
+    async with retrying_client(handler, fake_time) as client:
+        assert await client.get_text("https://nofluffjobs.com/pl/job/a") == "ok"
+        assert client.requests == 3  # robots.txt + two attempts, all within the budget
+
+    assert len(handler.requests) == 2
+    assert fake_time.slept == [5, 10]  # polite delay, then the backoff
+
+
+async def test_network_errors_are_retried_with_growing_backoff() -> None:
+    fake_time = FakeTime()
+    handler = Sequence(httpx.ConnectError("down"), httpx.ReadTimeout("slow"), html("ok"))
+    async with retrying_client(handler, fake_time) as client:
+        assert await client.get_text("https://nofluffjobs.com/pl/job/a") == "ok"
+
+    assert fake_time.slept == [5, 10, 20]
+
+
+async def test_persistent_server_error_gives_up_after_the_retries() -> None:
+    handler = Sequence(html("oops", 500))
+    async with retrying_client(handler, FakeTime()) as client:
+        with pytest.raises(SourceHttpError, match="HTTP 500"):
+            await client.get("https://nofluffjobs.com/pl/job/a")
+
+    assert len(handler.requests) == 3  # first try + 2 retries
+
+
+@pytest.mark.parametrize("status", [403, 429, 404])
+async def test_blocks_and_client_errors_are_never_retried(status: int) -> None:
+    handler = Sequence(html("no", status))
+    async with retrying_client(handler, FakeTime()) as client:
+        with pytest.raises((SourceBlockedError, SourceHttpError)):
+            await client.get("https://nofluffjobs.com/pl/job/a")
+
+    assert len(handler.requests) == 1
+
+
+async def test_sources_retry_with_the_configured_backoff() -> None:
+    settings = Settings(_env_file=None, fetch_contact="me@example.com")
+    async with DummyPortal(settings).client() as client:
+        assert (client.retries, client.backoff_seconds) == (2, 10.0)
+
+
+# --- environments ---
 
 
 class DummyPortal(PortalSource):
     info = CATALOG["nofluffjobs"]
 
 
-@pytest.mark.parametrize("environment", ["production", "test"])
-def test_portal_scrapers_are_hard_blocked_outside_local(environment: str) -> None:
+@pytest.mark.parametrize("environment", ["local", "production", "test"])
+def test_portal_scrapers_run_in_every_environment_with_a_contact(environment: str) -> None:
     settings = Settings(_env_file=None, environment=environment, fetch_contact="me@example.com")
-    with pytest.raises(ScrapingNotAllowedError):
-        DummyPortal(settings)
+    assert DummyPortal(settings).check_robots
 
 
 def test_default_environment_is_production() -> None:

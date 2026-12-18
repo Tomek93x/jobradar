@@ -2,6 +2,17 @@
 
 Krótkie podsumowania etapów planu rozwoju (najnowsze na górze). Szczegóły w historii commitów.
 
+## Scrapery portali na produkcji, oferty tylko dla właściciela
+
+- **No Fluff Jobs i Just Join IT na serwerze:** blokada `JOBRADAR_ENVIRONMENT=local` zdjęta po
+  próbnym Jobie w klastrze (3 oferty z każdego portalu, bez blokady); portal działa, gdy jest
+  w `JOBRADAR_FETCH_SOURCES`, co najwyżej co 6 h. No Fluff Jobs czyta tylko oferty z Pythonem.
+- **Oferty z portali prywatne:** widzi i dopasowuje je tylko właściciel (`users.is_owner`,
+  logowanie tokenem admina na `/owner/login`, stałe CV); demo, goście i `GET /offers` widzą
+  tylko API i demo. Panel źródeł pokazuje im portale jako „prywatne”.
+- **Ponowienia z backoffem:** błędy sieci i 5xx ponawiane 2 razy (10 s, 20 s); 403/429 nigdy.
+  Awaria jednego źródła to uruchomienie „błąd”, pozostałe działają dalej.
+
 ## Just Join IT przez listy kategorii
 
 - **Just Join IT działa lokalnie:** adapter czyta listy kategorii (`python`, `data`, `devops`,

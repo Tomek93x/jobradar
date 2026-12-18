@@ -35,6 +35,10 @@ CHALLENGE_MARKERS = (
 )
 
 
+# Server-side hiccups worth another try (with backoff); anything else is final.
+RETRY_STATUSES = frozenset({500, 502, 503, 504})
+
+
 class SourceBlockedError(Exception):
     """The source refused us (403, 429, CAPTCHA): stop now and disable it until tomorrow."""
 
@@ -72,6 +76,8 @@ class PoliteClient:
         delay_seconds: float,
         max_requests: int,
         check_robots: bool,
+        retries: int = 0,
+        backoff_seconds: float = 10.0,
         transport: httpx.AsyncBaseTransport | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
@@ -81,6 +87,10 @@ class PoliteClient:
         self.delay_seconds = delay_seconds
         self.max_requests = max_requests
         self.check_robots = check_robots
+        # Transient failures (network errors, 500/502/503/504) are retried this many times,
+        # waiting backoff_seconds, then twice as long, ... Blocks (403/429) are never retried.
+        self.retries = retries
+        self.backoff_seconds = backoff_seconds
         self.requests = 0  # counted against the budget (robots.txt included)
         self._sleep = sleep
         self._clock = clock
@@ -154,6 +164,26 @@ class PoliteClient:
 
     async def _request(
         self, url: str, params: dict[str, str] | None, *, follow_redirects: bool = False
+    ) -> httpx.Response:
+        """One GET, retried with exponential backoff on transient failures; every attempt
+        counts against the request budget."""
+        for attempt in range(self.retries + 1):
+            if attempt:
+                backoff = self.backoff_seconds * 2 ** (attempt - 1)
+                logger.info("%s: retry %s of %s in %.0f s", self.source, attempt, url, backoff)
+                await self._sleep(backoff)
+            try:
+                response = await self._send(url, params, follow_redirects)
+            except SourceHttpError:
+                if attempt == self.retries:
+                    raise
+                continue
+            if response.status_code not in RETRY_STATUSES or attempt == self.retries:
+                return response
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    async def _send(
+        self, url: str, params: dict[str, str] | None, follow_redirects: bool
     ) -> httpx.Response:
         if self.requests >= self.max_requests:
             raise RequestBudgetExhaustedError(f"limit {self.max_requests} zapytań na uruchomienie")

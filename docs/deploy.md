@@ -238,8 +238,10 @@ curl -I https://jobradar.twojadomena.pl/health        # HTTP/2 200
 
 Otwórz domenę w przeglądarce i kliknij „Wypróbuj demo”.
 
-- Strona `Źródła` powinna pokazywać portale jako niedostępne. Scrapery są zablokowane poza
-  `JOBRADAR_ENVIRONMENT=local`, w produkcji działają tylko źródła z API.
+- Strona `Źródła` pokazuje odwiedzającym portale jako „prywatne”: scrapery z
+  `JOBRADAR_FETCH_SOURCES` działają co kilka godzin, ale ich oferty widzi tylko właściciel
+  (logowanie na `/owner/login` tokenem `JOBRADAR_ADMIN_API_TOKEN`). Wymagają
+  `JOBRADAR_FETCH_CONTACT` w Secrecie.
 - `https://…/metrics` zwraca 404: metryki są dostępne tylko na wewnętrznym porcie podów.
 
 ## 10. Aktualizacje i rollback

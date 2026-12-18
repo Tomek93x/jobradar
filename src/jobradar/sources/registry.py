@@ -1,11 +1,11 @@
-"""Which sources exist, which are enabled in .env, and which can run in this environment."""
+"""Which sources exist, which are enabled in JOBRADAR_FETCH_SOURCES, and which can run."""
 
 from dataclasses import dataclass
 
 from jobradar.config import Settings
 from jobradar.sources.adapters import Adzuna, Arbeitnow, JustJoinIt, NoFluffJobs, Remotive
-from jobradar.sources.base import BaseSource, ScrapingNotAllowedError, SourceUnavailableError
-from jobradar.sources.catalog import CATALOG, SourceInfo, SourceKind
+from jobradar.sources.base import BaseSource, SourceUnavailableError
+from jobradar.sources.catalog import CATALOG, SourceInfo
 
 ADAPTERS: dict[str, type[BaseSource]] = {
     adapter.info.name: adapter for adapter in (NoFluffJobs, JustJoinIt, Arbeitnow, Remotive, Adzuna)
@@ -20,7 +20,7 @@ class UnknownSourceError(ValueError):
 class SourceStatus:
     info: SourceInfo
     enabled: bool  # listed in JOBRADAR_FETCH_SOURCES
-    available: bool  # can run here and now (adapter, environment, keys)
+    available: bool  # can run here and now (adapter, keys, contact)
     reason: str | None  # why not, if not available
 
 
@@ -36,10 +36,6 @@ def create_source(name: str, settings: Settings) -> BaseSource:
     info = CATALOG[name]
     if info.unavailable_reason:
         raise SourceUnavailableError(f"{info.label}: {info.unavailable_reason}")
-    if info.kind is SourceKind.PORTAL and settings.environment != "local":
-        raise ScrapingNotAllowedError(
-            f"{info.label}: scrapery portali działają tylko przy JOBRADAR_ENVIRONMENT=local."
-        )
     return ADAPTERS[name](settings)
 
 
@@ -49,7 +45,7 @@ def statuses(settings: Settings) -> list[SourceStatus]:
     for name, info in CATALOG.items():
         try:
             create_source(name, settings)
-        except (SourceUnavailableError, ScrapingNotAllowedError) as exc:
+        except SourceUnavailableError as exc:
             result.append(SourceStatus(info, name in enabled, False, str(exc)))
         else:
             result.append(SourceStatus(info, name in enabled, True, None))

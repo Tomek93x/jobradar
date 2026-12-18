@@ -31,7 +31,7 @@ Lokalnie: `docker compose up --build` i http://localhost:8000.
 - **Ewaluacja:** ręczne etykiety trafności i `jobradar eval` (nDCG@10, P@5) dla trzech metod
   rankingu. Wyniki: [docs/evaluation.md](docs/evaluation.md).
 - **Prawdziwe oferty:** oficjalne API (Arbeitnow, Remotive, Adzuna) oraz scrapery portali
-  tylko do prywatnego, lokalnego użytku, z poszanowaniem robots.txt
+  z poszanowaniem robots.txt, których oferty widzi tylko właściciel
   ([docs/sources.md](docs/sources.md)).
 - **Wdrożenie:** obraz bez roota, chart Helm dla k3s z TLS, metryki Prometheus i dashboard
   Grafany.
@@ -82,7 +82,7 @@ flowchart LR
         apis[API ofert<br/>Arbeitnow, Remotive, Adzuna]
         nbp[NBP<br/>kursy walut]
         notify[SMTP / Telegram]
-        portals[Portale z ofertami<br/>tylko lokalnie]
+        portals[Portale z ofertami<br/>oferty tylko dla właściciela]
     end
 
     user -->|HTTPS| ingress --> api
@@ -96,7 +96,7 @@ flowchart LR
     worker --> apis
     worker --> nbp
     worker -->|codzienny raport| notify
-    worker -.->|JOBRADAR_ENVIRONMENT=local| portals
+    worker -.->|co 6 h, robots.txt| portals
     prom -.->|/metrics na porcie wewnętrznym| api
     prom -.-> worker
 ```
@@ -339,14 +339,16 @@ Tekst z PDF wyciąga `pypdf`. Limity: 2 MB, 10 stron, od 200 do 15 000 znaków.
 Poza fikcyjnym seedem aplikacja umie pobierać prawdziwe oferty. Zasady i stan każdego źródła
 opisuje [`docs/sources.md`](docs/sources.md).
 
-- **Scrapery portali:** działają wyłącznie lokalnie, do prywatnego użytku
-  (`JOBRADAR_ENVIRONMENT=local`). Obsługiwane są No Fluff Jobs i Just Join IT (listy
-  kategorii, potem JSON-LD ofert); kategoria IT RocketJobs przekierowuje na Just Join IT. Pracuj.pl, theprotocol.it i Bulldogjob są niedostępne, bo odpowiadają
+- **Scrapery portali:** działają lokalnie i na serwerze, ale wyłącznie do prywatnego użytku:
+  ich oferty widzi i dopasowuje tylko konto właściciela (`/owner/login`, token admina).
+  Obsługiwane są No Fluff Jobs (oferty z Pythonem) i Just Join IT (listy kategorii, potem
+  JSON-LD ofert); kategoria IT RocketJobs przekierowuje na Just Join IT. Pracuj.pl, theprotocol.it i Bulldogjob są niedostępne, bo odpowiadają
   wyzwaniem Cloudflare.
-- **Oficjalne API:** Arbeitnow, Remotive i Adzuna (z kluczem) działają też w produkcji.
+- **Oficjalne API:** Arbeitnow, Remotive i Adzuna (z kluczem); ich oferty są publiczne.
 - **Zasady ruchu:** uczciwy User-Agent z kontaktem, robots.txt czytany przy każdym
   uruchomieniu (własny parser zgodny z RFC 9309), brak cookies, przerwa 5 s, limit zapytań na
-  uruchomienie. Blokada (403, 429, CAPTCHA) wyłącza źródło do północy.
+  uruchomienie, portal co najwyżej co 6 h, ponowienia z backoffem przy błędach 5xx i sieci.
+  Blokada (403, 429, CAPTCHA) wyłącza źródło do północy.
 - **Uruchamianie:** worker co godzinę uruchamia źródła z `JOBRADAR_FETCH_SOURCES`. Ręcznie:
   `jobradar fetch --list` albo `jobradar fetch --source nofluffjobs`.
 - **Deduplikacja:** ta sama oferta na kilku portalach to jeden rekord z kilkoma linkami.
@@ -477,10 +479,10 @@ Na stronie oferty ocena działa w tle, bez blokowania żądania HTTP:
   osobny port widzi tylko Prometheus wewnątrz klastra.
 - **Widełki w PLN po kursie NBP.** Filtr i sortowanie porównują kwoty w jednej walucie; kurs
   jest zapisywany w bazie raz dziennie, a waluta bez kursu nie jest zgadywana.
-- **Scrapery tylko lokalnie.** Pobieranie ze stron portali jest dozwolone wyłącznie
-  w `JOBRADAR_ENVIRONMENT=local` (pilnuje tego test), z robots.txt, uczciwym User-Agentem
-  i zatrzymaniem przy blokadzie. Publiczne demo korzysta z seeda i oficjalnych API, a pełne
-  opisy ofert nigdy nie są pokazywane.
+- **Oferty z portali tylko dla właściciela.** Scrapery działają z robots.txt, uczciwym
+  User-Agentem i zatrzymaniem przy blokadzie, a ich oferty filtruje jedna reguła
+  (`jobradar.visibility`, pilnują jej testy): widzi je tylko konto właściciela. Publiczne demo
+  korzysta z seeda i oficjalnych API, a pełne opisy ofert nigdy nie są pokazywane.
 - **HTMX zamiast SPA.** Jeden proces, jeden język, strony renderowane na serwerze; interakcje
   (ocena AI, tracker, etykiety) to fragmenty HTML; tracker działa też bez JavaScriptu.
 - **Wspólne konto demo i gość na 24 h.** Rekruter loguje się jednym kliknięciem, nie może

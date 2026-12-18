@@ -1,11 +1,13 @@
 # Production values for jobradar.tomaszherman.eu on the shared-infra server (docs/deploy.md,
 # "Wariant: wspólny serwer"). Secrets come from the Secret jobradar-secrets (.env.prod).
 config:
-  # Official API sources only; Remotive is off (its terms forbid aggregators). Portal
-  # scrapers are hard-blocked anyway because JOBRADAR_ENVIRONMENT is "production".
-  # Adzuna starts once JOBRADAR_ADZUNA_APP_ID/_APP_KEY are in the Secret; until then the
-  # hourly fetch passes it over.
-  JOBRADAR_FETCH_SOURCES: arbeitnow,adzuna
+  # Official APIs (public offers) and, since 2026-12-18, the No Fluff Jobs and Just Join IT
+  # scrapers: their offers are private to the owner (login with the admin token at
+  # /owner/login). Portals run at most every 6 hours, 20 requests per run, 5 s apart, with
+  # robots.txt and the stop on 403/429; JOBRADAR_FETCH_CONTACT (User-Agent) is in the Secret.
+  # Remotive is off (its terms forbid aggregators). Adzuna starts once
+  # JOBRADAR_ADZUNA_APP_ID/_APP_KEY are in the Secret; until then the hourly fetch passes it over.
+  JOBRADAR_FETCH_SOURCES: arbeitnow,adzuna,nofluffjobs,justjoinit
   # Arbeitnow has few offers in Poland: also take remote IT offers from Europe ("Zdalnie (UE)").
   JOBRADAR_ARBEITNOW_REMOTE_EUROPE: "true"
 

@@ -233,7 +233,7 @@ async def test_block_stops_the_source_until_polish_midnight(
     db_session: AsyncSession, job_queue: FakeJobQueue, local: Settings
 ) -> None:
     site = nfj_site()
-    site.routes["nofluffjobs.com/pl/backend"] = httpx.Response(
+    site.routes[f"nofluffjobs.com/pl/{NoFluffJobs.categories[0]}"] = httpx.Response(
         403, text=fixture("common/cloudflare_challenge.html"), headers={"content-type": "text/html"}
     )
 
@@ -259,19 +259,76 @@ def test_next_polish_midnight_handles_summer_time() -> None:
     assert next_polish_midnight(summer) == datetime(2026, 7, 1, 22, 0, tzinfo=UTC)
 
 
-async def test_scrapers_never_run_in_production(
-    db_session: AsyncSession, job_queue: FakeJobQueue
-) -> None:
-    production = Settings(_env_file=None, environment="production", fetch_contact="x@y.pl")
-    calls: list[str] = []
-
-    run = await run_source(
-        db_session, "nofluffjobs", production, job_queue,
-        client_factory=factory(nfj_site(), calls), now=NOW,
+def production(fetch_sources: str) -> Settings:
+    return Settings(
+        _env_file=None, environment="production", fetch_contact="x@y.pl",
+        fetch_sources=fetch_sources,
     )  # fmt: skip
 
-    assert run.status == "skipped" and "JOBRADAR_ENVIRONMENT=local" in (run.stop_reason or "")
-    assert calls == [] and await count(db_session, JobOffer) == 0
+
+def portals_site() -> Site:
+    return Site(nfj_site().routes | jjit_site().routes)
+
+
+async def test_scrapers_run_in_production(
+    db_session: AsyncSession, job_queue: FakeJobQueue
+) -> None:
+    run = await run_source(
+        db_session, "nofluffjobs", production("nofluffjobs"), job_queue,
+        client_factory=factory(nfj_site()), now=NOW,
+    )  # fmt: skip
+
+    assert run.status == "ok" and run.created == 3
+    assert await count(db_session, JobOffer) == 3
+
+
+async def test_hourly_fetch_runs_only_the_portals_listed_in_fetch_sources(
+    db_session: AsyncSession, job_queue: FakeJobQueue
+) -> None:
+    calls: list[str] = []
+
+    runs = await run_enabled_sources(
+        db_session, production("justjoinit"), job_queue,
+        client_factory=factory(portals_site(), calls), now=NOW,
+    )  # fmt: skip
+
+    assert [(r.source, r.status) for r in runs] == [("justjoinit", "ok")]
+    assert calls == ["justjoinit"]  # No Fluff Jobs is not listed: not even robots.txt
+
+
+async def test_hourly_fetch_scrapes_portals_only_every_few_hours(
+    db_session: AsyncSession, job_queue: FakeJobQueue
+) -> None:
+    settings = production("nofluffjobs")
+    calls: list[str] = []
+
+    async def hourly(at: datetime) -> list[str]:
+        runs = await run_enabled_sources(
+            db_session, settings, job_queue, client_factory=factory(nfj_site(), calls), now=at
+        )
+        return [r.status for r in runs]
+
+    assert await hourly(NOW) == ["ok"]
+    assert await hourly(NOW + timedelta(hours=1)) == []  # passed over, nothing recorded
+    assert await hourly(NOW + timedelta(hours=5)) == []
+    assert await hourly(NOW + timedelta(hours=6, minutes=1)) == ["ok"]
+    assert calls == ["nofluffjobs", "nofluffjobs"]
+    assert await count(db_session, FetchRun) == 2
+
+
+async def test_failing_portal_is_an_error_run_and_the_others_still_run(
+    db_session: AsyncSession, job_queue: FakeJobQueue
+) -> None:
+    site = portals_site()
+    site.routes[f"nofluffjobs.com/pl/{NoFluffJobs.categories[0]}"] = httpx.Response(500)
+
+    runs = await run_enabled_sources(
+        db_session, production("nofluffjobs,justjoinit"), job_queue,
+        client_factory=factory(site), now=NOW,
+    )  # fmt: skip
+
+    assert [(r.source, r.status) for r in runs] == [("nofluffjobs", "error"), ("justjoinit", "ok")]
+    assert "HTTP 500" in (runs[0].stop_reason or "")
 
 
 async def test_api_sources_respect_their_minimum_interval(

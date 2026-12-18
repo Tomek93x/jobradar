@@ -5,8 +5,8 @@ from enum import StrEnum
 
 
 class SourceKind(StrEnum):
-    PORTAL = "portal"  # web pages: scraper, local use only
-    API = "api"  # official API: allowed everywhere
+    PORTAL = "portal"  # web pages: scraper; its offers are private to the owner
+    API = "api"  # official API: offers visible to everyone
 
 
 @dataclass(frozen=True)

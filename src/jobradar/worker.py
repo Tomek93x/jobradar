@@ -126,7 +126,7 @@ async def purge_guests(ctx: dict[str, Any]) -> int:
 
 @instrument_job("fetch_offers")
 async def fetch_offers(ctx: dict[str, Any]) -> int:
-    """Hourly: run every enabled job source (scrapers only with JOBRADAR_ENVIRONMENT=local)."""
+    """Hourly: run every enabled job source (portal scrapers at most every 6 hours)."""
     async with ctx["sessionmaker"]() as session:
         runs = await run_enabled_sources(session, get_settings(), ArqJobQueue(ctx["redis"]))
     return sum(run.created for run in runs)
