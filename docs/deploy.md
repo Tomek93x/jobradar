@@ -400,6 +400,18 @@ pobiera oferty o pełnej godzinie + 5 min. Sprawdzenie: panel „Źródła” al
   Przed odtworzeniem zatrzymaj aplikację (`kubectl -n jobradar scale deploy --all --replicas=0`)
   i włącz ją potem z powrotem (`--replicas=1`).
 
+### Smoke test wszystkich aplikacji
+`scripts/smoke_test.sh` (bash, curl, openssl; działa w Git Bash) sprawdza z zewnątrz każdą
+aplikację na `tomaszherman.eu`: kod HTTP i czas odpowiedzi `/`, endpoint zdrowia (pierwszy
+z `/health`, `/healthz`, `/health/`, który nie zwraca 404) oraz liczbę dni do wygaśnięcia
+certyfikatu. Na końcu jest tabela OK/BŁĄD; kod wyjścia 1, jeśli którykolwiek host ma błąd.
+Same zapytania GET, bez sekretów i bez zmian na serwerze.
+```bash
+scripts/smoke_test.sh                              # wszystkie aplikacje
+scripts/smoke_test.sh jobradar.tomaszherman.eu     # wybrane hosty
+CERT_MIN_DAYS=30 scripts/smoke_test.sh             # próg certyfikatu (domyślnie 14 dni)
+```
+
 ### Kolejna aplikacja
 1. `printf '%s' "$HASLO" | sudo create-app-db nazwa` (hasło: litery i cyfry, np. `openssl rand -hex 32`).
 2. W jej sekretach: `postgresql://nazwa:$HASLO@postgres.infra.svc.cluster.local:5432/nazwa`
