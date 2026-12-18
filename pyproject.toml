@@ -37,6 +37,8 @@ dev = [
     "pytest-cov>=6.0",
     "ruff>=0.8",
     "mypy>=1.13",
+    "pyyaml>=6.0",
+    "types-PyYAML>=6.0",
 ]
 # README screenshots: python scripts/screenshots.py (uses the installed Google Chrome)
 screenshots = ["playwright>=1.49"]

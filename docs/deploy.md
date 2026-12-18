@@ -412,6 +412,11 @@ scripts/smoke_test.sh jobradar.tomaszherman.eu     # wybrane hosty
 CERT_MIN_DAYS=30 scripts/smoke_test.sh             # próg certyfikatu (domyślnie 14 dni)
 ```
 
+### Monitoring dostępności (Uptime Kuma)
+Uptime Kuma w namespace `monitoring` pod https://status.tomaszherman.eu: manifest
+`deploy/monitoring/uptime-kuma.yaml`, instrukcja (wdrożenie, monitory 7 aplikacji, publiczna
+status page, powiadomienia Telegram/e-mail, kopie) w `deploy/monitoring/README.md`.
+
 ### Kolejna aplikacja
 1. `printf '%s' "$HASLO" | sudo create-app-db nazwa` (hasło: litery i cyfry, np. `openssl rand -hex 32`).
 2. W jej sekretach: `postgresql://nazwa:$HASLO@postgres.infra.svc.cluster.local:5432/nazwa`

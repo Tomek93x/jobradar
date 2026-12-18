@@ -1,0 +1,100 @@
+# Uptime Kuma: availability monitoring and the public status page at status.tomaszherman.eu.
+# One replica with SQLite on a local-path volume (the data must not be shared, hence
+# strategy Recreate). No secrets here: the admin account is created in the browser on the
+# first visit, notification credentials are entered in the UI and live only in kuma.db.
+# Apply: kubectl apply -f deploy/monitoring/uptime-kuma.yaml (instructions: README.md here).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: uptime-kuma-data
+  namespace: monitoring
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests: {storage: 2Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uptime-kuma
+  namespace: monitoring
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: uptime-kuma}
+  template:
+    metadata:
+      labels: {app: uptime-kuma}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000  # "node" in the rootless image
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: uptime-kuma
+          # slim: no bundled MariaDB/Chromium (SQLite is enough); rootless: runs as "node"
+          image: louislam/uptime-kuma:2.5.13-slim-rootless
+          ports: [{name: http, containerPort: 3001}]
+          env:
+            - {name: TZ, value: Europe/Warsaw}
+            - {name: UPTIME_KUMA_PORT, value: "3001"}
+          startupProbe:  # first start creates the database and runs migrations
+            httpGet: {path: /, port: http}
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: {path: /, port: http}
+            periodSeconds: 30
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 60
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 25m, memory: 128Mi}
+            limits: {memory: 384Mi}
+          volumeMounts:
+            - {name: data, mountPath: /app/data}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: uptime-kuma-data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: uptime-kuma
+  namespace: monitoring
+spec:
+  selector: {app: uptime-kuma}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: uptime-kuma
+  namespace: monitoring
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.middlewares: infra-redirect-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [status.tomaszherman.eu]
+      secretName: uptime-kuma-tls
+  rules:
+    - host: status.tomaszherman.eu
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: uptime-kuma, port: {name: http}}}}
